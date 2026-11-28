@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { CircleAlert } from 'lucide-react'
 import type { Issue } from '@/features/preferences/validation'
+import { Segmented } from './Segmented'
 
 // Small set of shared primitives. Roles come from @wefaber/tokens
 // (bg-surface, text-muted, border-border, bg-accent...); no raw colors.
@@ -136,33 +137,15 @@ export function SubTabs<T extends string>({
   idPrefix: string
 }) {
   return (
-    <div
+    <Segmented
       role="tablist"
-      aria-label={label}
-      className="flex flex-wrap gap-1 rounded-full border border-border bg-surface p-1"
-    >
-      {items.map((item) => {
-        const active = item.id === value
-        return (
-          <button
-            key={item.id}
-            id={`${idPrefix}-${item.id}`}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            aria-controls={`${idPrefix}-panel`}
-            onClick={() => onChange(item.id)}
-            className={`h-8 rounded-full px-4 text-body-lg font-medium transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-              active
-                ? 'bg-accent/10 text-accent'
-                : 'text-muted hover:bg-surface-2 hover:text-text'
-            }`}
-          >
-            {item.label}
-          </button>
-        )
-      })}
-    </div>
+      variant="pill"
+      items={items}
+      value={value}
+      onChange={onChange}
+      label={label}
+      idPrefix={idPrefix}
+    />
   )
 }
 

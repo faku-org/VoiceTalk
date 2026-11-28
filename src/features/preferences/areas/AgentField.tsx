@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
 import { BrandLogo } from '@/app/BrandLogo'
 import { Field, Switch, inputClass } from '@/app/ui'
+import { Select } from '@/app/Select'
 import { gql } from '@/app/coreClient'
 import type { AgentProvider, AgentStatus } from '@/app/prefsTypes'
 
+const PROFILES_QUERY = `{ agentProfiles { names available reason } }`
 const STATUS_QUERY = `{ agentStatus { enabled hasKey online reason } }`
 
 /** Both take image input and tools. Prices are USD per million tokens (input / output), from OpenRouter. */
@@ -32,6 +34,35 @@ export interface AgentDraft {
   url: string
   profile: string
   model: string
+}
+
+interface ProfileList {
+  names: string[]
+  available: boolean
+  reason: string | null
+}
+
+/** Profiles Hermes really has. `null` while loading; `available: false` when core cannot read them. */
+function useAgentProfiles(): ProfileList | null {
+  const [list, setList] = useState<ProfileList | null>(null)
+  useEffect(() => {
+    let live = true
+    gql<{ agentProfiles: ProfileList }>(PROFILES_QUERY)
+      .then((data) => live && setList(data.agentProfiles))
+      .catch(
+        () =>
+          live &&
+          setList({
+            names: [],
+            available: false,
+            reason: 'No se pudo consultar a Hermes.',
+          }),
+      )
+    return () => {
+      live = false
+    }
+  }, [])
+  return list
 }
 
 /** Live status of the saved settings. `null` while loading, `'error'` when core did not answer. */
@@ -92,6 +123,8 @@ export function AgentField({
   savedKey: unknown
 }) {
   const status = useAgentStatus(savedKey)
+  const profiles = useAgentProfiles()
+  const pickable = profiles?.available === true && profiles.names.length > 0
   const [customChosen, setCustomChosen] = useState(false)
   const openrouter = draft.provider === 'openrouter'
   const preset = OPENROUTER_MODELS.find((m) => m.id === draft.model)
@@ -154,20 +187,48 @@ export function AgentField({
       <Field
         label="Perfil de Hermes"
         htmlFor="agent-profile"
-        hint="Se crea con bun run agent:profile. El perfil default es personal y no se usa."
+        hint={
+          pickable
+            ? 'Los perfiles que tiene Hermes en esta PC. El perfil default es personal y no se usa.'
+            : profiles === null
+              ? 'Buscando los perfiles de Hermes…'
+              : `${profiles.reason ?? 'Hermes no tiene perfiles.'} Escribe el nombre a mano; se crea con bun run agent:profile.`
+        }
         error={errors.profile}
       >
-        <input
-          id="agent-profile"
-          className={`${inputClass} font-mono`}
-          value={draft.profile}
-          onChange={(e) => onChange({ profile: e.target.value })}
-          aria-invalid={errors.profile ? true : undefined}
-          aria-describedby={
-            errors.profile ? 'agent-profile-error' : 'agent-profile-hint'
-          }
-          spellCheck={false}
-        />
+        {pickable ? (
+          <Select
+            id="agent-profile"
+            value={draft.profile}
+            onChange={(profile) => onChange({ profile })}
+            aria-describedby="agent-profile-hint"
+            aria-invalid={errors.profile ? true : undefined}
+            options={[
+              ...(profiles.names.includes(draft.profile) || !draft.profile
+                ? []
+                : [
+                    {
+                      value: draft.profile,
+                      label: draft.profile,
+                      hint: 'No existe en Hermes',
+                    },
+                  ]),
+              ...profiles.names.map((name) => ({ value: name, label: name })),
+            ]}
+          />
+        ) : (
+          <input
+            id="agent-profile"
+            className={`${inputClass} font-mono`}
+            value={draft.profile}
+            onChange={(e) => onChange({ profile: e.target.value })}
+            aria-invalid={errors.profile ? true : undefined}
+            aria-describedby={
+              errors.profile ? 'agent-profile-error' : 'agent-profile-hint'
+            }
+            spellCheck={false}
+          />
+        )}
       </Field>
 
       <Field
@@ -181,16 +242,16 @@ export function AgentField({
       >
         <div className="flex items-center gap-2">
           {openrouter && <BrandLogo brand="openrouter" className="size-5" />}
-          <select
+          <Select<AgentProvider>
             id="agent-provider"
-            className={inputClass}
             value={draft.provider}
-            onChange={(e) => changeProvider(e.target.value as AgentProvider)}
+            onChange={changeProvider}
             aria-describedby="agent-provider-hint"
-          >
-            <option value="openrouter">OpenRouter</option>
-            <option value="local">Local</option>
-          </select>
+            options={[
+              { value: 'openrouter', label: 'OpenRouter' },
+              { value: 'local', label: 'Local' },
+            ]}
+          />
         </div>
       </Field>
 
@@ -214,27 +275,26 @@ export function AgentField({
             {draft.model.startsWith('deepseek/') && !custom && (
               <BrandLogo brand="deepseek" className="size-5" />
             )}
-            <select
+            <Select
               id="agent-model-select"
-              className={inputClass}
               value={custom ? CUSTOM : draft.model}
-              onChange={(e) => {
-                if (e.target.value === CUSTOM) {
+              onChange={(next) => {
+                if (next === CUSTOM) {
                   setCustomChosen(true)
                   return
                 }
                 setCustomChosen(false)
-                onChange({ model: e.target.value })
+                onChange({ model: next })
               }}
               aria-describedby="agent-model-select-hint"
-            >
-              {OPENROUTER_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-              <option value={CUSTOM}>Otro modelo…</option>
-            </select>
+              options={[
+                ...OPENROUTER_MODELS.map((m) => ({
+                  value: m.id as string,
+                  label: m.name,
+                })),
+                { value: CUSTOM, label: 'Otro modelo…' },
+              ]}
+            />
           </div>
         </Field>
       )}

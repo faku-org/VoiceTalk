@@ -148,7 +148,7 @@ export function ShortcutsArea() {
           <section key={group} aria-labelledby={`shortcuts-${group}`}>
             <h3
               id={`shortcuts-${group}`}
-              className="mb-2 text-h3 font-semibold"
+              className="label-inset mb-2 text-h3 font-semibold"
             >
               {group}
             </h3>

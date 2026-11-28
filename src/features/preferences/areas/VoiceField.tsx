@@ -1,3 +1,4 @@
+import { Select } from '@/app/Select'
 import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Play, Square } from 'lucide-react'
 import { BrandLogo } from '@/app/BrandLogo'
@@ -124,7 +125,7 @@ export function VoiceField({
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-body-lg font-medium">Voz</legend>
+      <legend className="label-inset text-body-lg font-medium">Voz</legend>
 
       <div className="grid gap-2 sm:grid-cols-2">
         {(catalog ?? []).map((option) => {
@@ -182,27 +183,24 @@ export function VoiceField({
           error={custom ? error : null}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               id="voice-select"
-              className={`${inputClass} min-w-0 flex-1`}
+              className="min-w-0 flex-1"
               value={custom ? CUSTOM : voice}
-              onChange={(e) => {
+              onChange={(next) => {
                 stop()
-                if (e.target.value === CUSTOM) {
+                if (next === CUSTOM) {
                   setCustomFor((prev) => ({ ...prev, [provider]: true }))
                   return
                 }
                 setCustomFor((prev) => ({ ...prev, [provider]: false }))
-                onVoice(provider, e.target.value)
+                onVoice(provider, next)
               }}
-            >
-              {info.voices.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-              <option value={CUSTOM}>Otra voz…</option>
-            </select>
+              options={[
+                ...info.voices.map((v) => ({ value: v.id, label: v.name })),
+                { value: CUSTOM, label: 'Otra voz…' },
+              ]}
+            />
             {preview === 'playing' ? (
               <Button onClick={stop} aria-label="Detener la muestra">
                 <Square className="size-4" aria-hidden="true" />

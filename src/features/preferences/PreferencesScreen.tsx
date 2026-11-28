@@ -109,7 +109,7 @@ export function PreferencesScreen() {
         <div className="flex flex-col gap-4 lg:flex-row lg:gap-10">
           {/* Narrow: a bar that sticks under the title bar and blurs what scrolls beneath it.
               Wide: a rail beside the content. */}
-          <div className="sticky top-titlebar z-10 -mx-4 px-4 py-2 sm:-mx-8 sm:px-8 lg:top-[calc(var(--titlebar)+2rem)] lg:mx-0 lg:w-52 lg:shrink-0 lg:self-start lg:p-0">
+          <div className="sticky top-titlebar z-10 -mx-4 px-4 py-2 sm:-mx-8 sm:px-8 lg:top-[calc(var(--titlebar)+2rem)] lg:mx-0 lg:max-h-[calc(100dvh-var(--titlebar)-4rem)] lg:w-52 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:p-1">
             <GradientBlur side="top" className="lg:hidden" />
             <nav
               aria-label="Áreas de preferencias"
@@ -131,10 +131,10 @@ export function PreferencesScreen() {
                         type="button"
                         onClick={() => setArea(id)}
                         aria-current={active ? 'page' : undefined}
-                        className={`flex h-9 shrink-0 items-center gap-2.5 rounded-full px-4 text-body-lg font-medium transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:rounded-control lg:px-3 ${
+                        className={`glass flex h-9 shrink-0 items-center gap-2.5 rounded-full border px-4 text-body-lg font-medium transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:rounded-control lg:px-3 ${
                           active
-                            ? 'bg-accent/10 text-accent'
-                            : 'text-muted hover:bg-surface-2 hover:text-text'
+                            ? 'border-accent text-accent'
+                            : 'border-border text-muted hover:bg-surface-2 hover:text-text'
                         }`}
                       >
                         <Icon

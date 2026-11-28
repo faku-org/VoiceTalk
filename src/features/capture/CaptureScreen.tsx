@@ -1,3 +1,4 @@
+import { Select } from '@/app/Select'
 import { useState } from 'react'
 import {
   CircleAlert,
@@ -8,7 +9,7 @@ import {
   Square,
   Volume2,
 } from 'lucide-react'
-import { Button, Field, SectionTitle, Switch, inputClass } from '@/app/ui'
+import { Button, Field, SectionTitle, Switch } from '@/app/ui'
 import {
   PLATFORMS,
   blockText,
@@ -212,19 +213,13 @@ function Picker({ capture }: { capture: CaptureApi }) {
             htmlFor="capture-platform"
             hint="Se usa como nombre del interlocutor en la transcripción. Cámbiala si es una llamada en el navegador."
           >
-            <select
+            <Select
               id="capture-platform"
-              className={inputClass}
               value={effective}
-              onChange={(e) => setPlatform(e.target.value)}
+              onChange={setPlatform}
+              options={PLATFORMS.map((p) => ({ value: p.key, label: p.label }))}
               aria-describedby="capture-platform-hint"
-            >
-              {PLATFORMS.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
 
           <div className="flex items-start justify-between gap-4">

@@ -28,6 +28,7 @@ import type {
   TtsProvider,
   TtsVoices,
 } from '@/app/prefsTypes'
+import { Segmented } from '@/app/Segmented'
 import { SaveBar } from '../SaveBar'
 import { usePreferencesNav } from '../nav'
 import { useAreaSave } from '../useAreaSave'
@@ -221,7 +222,9 @@ export function AssistantArea() {
 
       <Panel tab="brain" active={tab}>
         <fieldset className="space-y-2">
-          <legend className="text-body-lg font-medium">Cerebro</legend>
+          <legend className="label-inset text-body-lg font-medium">
+            Cerebro
+          </legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {PROVIDERS.map((option) => {
               const active = provider === option.id
@@ -363,38 +366,15 @@ export function AssistantArea() {
           <legend className="text-body-lg font-medium">
             Esfuerzo de pensamiento
           </legend>
-          <div
-            role="radiogroup"
-            aria-label="Esfuerzo de pensamiento"
-            className="grid grid-cols-2 gap-1 rounded-control border border-border bg-surface p-1 sm:grid-cols-4"
-          >
-            {EFFORTS.map((option) => {
-              const active = effort === option.id
-              return (
-                <label
-                  key={option.id}
-                  className={`flex h-9 cursor-pointer items-center justify-center rounded-control text-body-lg transition-colors duration-(--dur-fast) has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-                    active
-                      ? 'bg-accent/15 font-medium text-text'
-                      : 'text-muted hover:bg-surface-2'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="brain-effort"
-                    value={option.id}
-                    checked={active}
-                    onChange={() => {
-                      setEffort(option.id)
-                      dirty()
-                    }}
-                    className="sr-only"
-                  />
-                  {option.label}
-                </label>
-              )
-            })}
-          </div>
+          <Segmented
+            label="Esfuerzo de pensamiento"
+            items={EFFORTS}
+            value={effort}
+            onChange={(next) => {
+              setEffort(next)
+              dirty()
+            }}
+          />
           <p className="text-meta text-muted">
             Más esfuerzo mejora el razonamiento, pero la respuesta tarda más. En
             una llamada conviene Sin pensar. Si el modelo no admite
@@ -403,7 +383,9 @@ export function AssistantArea() {
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="text-body-lg font-medium">Estilo</legend>
+          <legend className="label-inset text-body-lg font-medium">
+            Estilo
+          </legend>
           <div className="grid gap-2 sm:grid-cols-3">
             {STYLES.map((option) => {
               const active = style === option.id
@@ -506,7 +488,7 @@ export function AssistantArea() {
 
       <Panel tab="voice" active={tab}>
         <fieldset className="space-y-2">
-          <legend className="text-body-lg font-medium">
+          <legend className="label-inset text-body-lg font-medium">
             Reconocimiento de voz
           </legend>
           <div className="grid gap-2 sm:grid-cols-3">
