@@ -62,7 +62,7 @@ export function TranscriptCard({
   return (
     <div
       ref={card}
-      className="relative flex min-h-64 w-full flex-col overflow-hidden rounded-3xl border border-border bg-surface-2"
+      className="relative flex min-h-64 w-full flex-col overflow-hidden rounded-card border border-border bg-surface-2"
     >
       <VoiceMound ref={mound} levels={levels} listening={listening} />
       <ol

@@ -34,6 +34,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from .audio import normalize_level
+from .language import DEFAULT_LANGUAGES, parse_languages
 from .backends import CATALOG, MAX_HOTWORDS, create_backend, resolve_model_id
 from .glossary import Glossary
 from .llm import LlmCorrector
@@ -60,6 +61,8 @@ class Settings:
     max_clients: int = DEFAULT_MAX_CLIENTS
     # VT_STT_MODEL: model loaded at start (phonon | canary | fluid). Core switches it from preferences.
     stt_model: str = "phonon"
+    # VT_STT_LANGUAGES: languages the speaker uses ("es,en"). Text in another script is re-decoded forced.
+    languages: tuple[str, ...] = DEFAULT_LANGUAGES
     # Seconds between interim texts on links that ask for them (`/stt?partials=1`); a journal does.
     partial_every_s: float = PARTIAL_EVERY_S
 
@@ -71,6 +74,7 @@ class Settings:
             llm_model=os.environ.get("VT_LLM_MODEL", "local"),
             max_clients=_max_clients(os.environ.get("VT_STT_MAX_CLIENTS")),
             stt_model=resolve_model_id(os.environ.get("VT_STT_MODEL")),
+            languages=parse_languages(os.environ.get("VT_STT_LANGUAGES")),
         )
 
 
@@ -122,7 +126,11 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
         from .engine import Engine
 
         # Glossary terms double as hotwords for backends that support them (Phonon).
-        engine = Engine(settings.stt_model, factory=lambda model_id: create_backend(model_id, active["hotwords"]))
+        engine = Engine(
+            settings.stt_model,
+            factory=lambda model_id: create_backend(model_id, active["hotwords"]),
+            languages=settings.languages,
+        )
     llm = (
         LlmCorrector(settings.llm_url, model=settings.llm_model, terms=glossary_terms)
         if settings.llm_url

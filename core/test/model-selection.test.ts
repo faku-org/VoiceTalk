@@ -338,6 +338,30 @@ describe('runtime follows preferences', () => {
     expect(logs.some((l) => l.includes('ANTHROPIC_API_KEY'))).toBe(true)
   })
 
+  test('a key saved or changed after the first read rebuilds the provider (call 401)', () => {
+    const env: Record<string, string | undefined> = { OPENAI_API_KEY: 'stale' }
+    const keys: (string | undefined)[] = []
+    const live = createLiveProviders({
+      env,
+      cartesiaApiKey: undefined,
+      prefs: () => ({
+        ...DEFAULT_PREFERENCES,
+        brain: { ...DEFAULT_PREFERENCES.brain, provider: 'openai' },
+      }),
+      makeLlm: (cfg) => {
+        keys.push(cfg.apiKey)
+        return fakeLlm(cfg)
+      },
+    })
+    void live.llm
+    void live.llm
+    expect(keys).toEqual(['stale'])
+    // the Keys settings area saves a new key into the env (ADR 0019): the next read must use it
+    env.OPENAI_API_KEY = 'fresh'
+    void live.llm
+    expect(keys).toEqual(['stale', 'fresh'])
+  })
+
   test('the provider cache key is the full brain config', () => {
     const store = createPrefsStore(dir)
     const built: string[] = []

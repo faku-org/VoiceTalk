@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, type LucideIcon } from 'lucide-react'
 import type { Issue } from '@/features/preferences/validation'
 import { Segmented } from './Segmented'
 
@@ -188,5 +188,37 @@ export function SectionTitle({
         <p className="mt-1 text-body-lg text-muted">{description}</p>
       )}
     </header>
+  )
+}
+
+export const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+
+/** Session actions (start, pause, end): the 44 px touch row shared by the call and the journal. */
+export const actionClass = `inline-flex h-row-touch items-center justify-center gap-2 rounded-control px-5 text-body-lg font-medium transition-[background-color,filter,opacity] duration-(--dur-fast) ease-standard disabled:opacity-50 ${focusRing}`
+
+/** What Ether is doing now: icon + word, and the clock when there is one. Same line in the call and the journal. */
+export function SessionStatus({
+  icon: Icon,
+  word,
+  clock,
+}: {
+  icon: LucideIcon
+  word: string
+  clock?: string | null
+}) {
+  return (
+    <p
+      role="status"
+      className="flex items-center gap-2 text-body-lg font-medium"
+    >
+      <Icon className="size-4 text-muted" aria-hidden="true" />
+      {word}
+      {clock && (
+        <span className="tabular-nums text-muted" aria-label="Duración">
+          {clock}
+        </span>
+      )}
+    </p>
   )
 }
