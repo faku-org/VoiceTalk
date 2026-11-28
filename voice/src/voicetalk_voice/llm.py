@@ -12,12 +12,21 @@ import logging
 
 import httpx
 
+from .spacing import is_pure_respacing
+
 log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "Corriges transcripciones de reconocimiento de voz en espanol. "
     "Corrige solo errores evidentes de palabras mal oidas. No cambies el sentido, "
     "no agregues ni quites contenido, no traduzcas. Devuelve unicamente el texto corregido."
+)
+
+
+RESPACE_PROMPT = (
+    "El texto es una transcripcion en espanol con palabras pegadas, sin espacios entre ellas. "
+    "Separa las palabras con espacios y agrega la puntuacion minima. No cambies, agregues ni quites "
+    "ninguna letra. Devuelve unicamente el texto."
 )
 
 
@@ -67,6 +76,37 @@ class LlmCorrector:
             log.warning("llm post-correction rejected: implausible output length")
             return text
         return corrected
+
+    async def respace(self, text: str, *, timeout_s: float = 2.5) -> str:
+        """Put spaces back between glued words. Anything but a pure respacing is thrown away.
+
+        Slower than `correct` (it runs only on the rare glued segment), and checked strictly: the letters must
+        come back identical, so the model cannot paraphrase or drop words.
+        """
+        if not text.strip():
+            return text
+        payload = {
+            "model": self._model,
+            "temperature": 0,
+            "max_tokens": min(512, len(text) + 64),
+            "chat_template_kwargs": {"enable_thinking": False},
+            "messages": [
+                {"role": "system", "content": RESPACE_PROMPT},
+                {"role": "user", "content": text},
+            ],
+        }
+        try:
+            response = await self._client.post(self._url, json=payload, timeout=timeout_s)
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+            log.warning("llm respacing skipped: %s", type(exc).__name__)
+            return text
+        candidate = str(content).strip()
+        if not is_pure_respacing(text, candidate):
+            log.warning("llm respacing rejected: letters changed")
+            return text
+        return candidate
 
     async def aclose(self) -> None:
         await self._client.aclose()

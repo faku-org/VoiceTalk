@@ -66,11 +66,19 @@ export interface AgentStatus {
 /** `journal` only transcribes: nobody answers (ADR 0018). */
 export type CallMode = 'call' | 'journal'
 
+/** A word the speech recognition should write right, and how it tends to mishear it. */
+export interface VocabularyTerm {
+  term: string
+  misheard: string[]
+}
+
 export interface Preferences {
   brain: Brain
   agent: AgentPreference
   /** Speech recognition model; the voice service swaps it in the background. */
   stt: SttModel
+  /** The user's own vocabulary (names, jargon), applied by the voice service. */
+  vocabulary: VocabularyTerm[]
   llmUrl: string
   /** Voice provider and the voice chosen for each one (ADR 0013). */
   tts: { provider: TtsProvider; voices: TtsVoices }
@@ -96,6 +104,7 @@ export interface PreferencesPatch {
   brain?: Partial<Brain>
   agent?: Partial<AgentPreference>
   stt?: SttModel
+  vocabulary?: VocabularyTerm[]
   llmUrl?: string
   tts?: { provider?: TtsProvider; voices?: Partial<TtsVoices> }
   thresholds?: Partial<Thresholds>
@@ -167,7 +176,7 @@ export interface ModelStatus {
 export const PREFS_FIELDS = `
   brain { provider model baseUrl effort style systemPrompt }
   agent { enabled provider url profile model }
-  stt llmUrl folders theme callMode
+  stt vocabulary { term misheard } llmUrl folders theme callMode
   tts { provider voices { cartesia xai } }
   thresholds { respondConfidence vadSensitivity endOfTurnMs }
   location { manual ipGeolocation }

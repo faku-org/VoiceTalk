@@ -44,6 +44,8 @@ import {
 } from '../validation'
 import { AgentField, type AgentDraft } from './AgentField'
 import { VoiceField } from './VoiceField'
+import { VocabularyField } from './VocabularyField'
+import { fromDraft, toDraft, validateVocabulary } from './vocabularyDraft'
 
 const PROVIDER_ICONS: Record<BrainProvider, LucideIcon> = {
   local: HardDrive,
@@ -136,6 +138,7 @@ export function AssistantArea() {
   const [style, setStyle] = useState<BrainStyle>(prefs.brain.style)
   const [systemPrompt, setSystemPrompt] = useState(prefs.brain.systemPrompt)
   const [stt, setStt] = useState<SttModel>(prefs.stt)
+  const [vocabulary, setVocabulary] = useState(() => toDraft(prefs.vocabulary))
   const [llmUrl, setLlmUrl] = useState(prefs.llmUrl)
   const [ttsProvider, setTtsProvider] = useState<TtsProvider>(
     prefs.tts.provider,
@@ -155,6 +158,7 @@ export function AssistantArea() {
     ['model', validateBrainModel(model)],
     ['systemPrompt', validateSystemPrompt(systemPrompt, SYSTEM_PROMPT_MAX)],
     ['voiceId', validateVoiceId(voices[ttsProvider])],
+    ['vocabulary', validateVocabulary(vocabulary)],
     ['agentUrl', validateLlmUrl(agent.url)],
     ['agentProfile', validateAgentProfile(agent.profile)],
     ['agentModel', validateBrainModel(agent.model)],
@@ -177,6 +181,7 @@ export function AssistantArea() {
       model: agent.model.trim(),
     },
     stt,
+    vocabulary: fromDraft(vocabulary),
     llmUrl: llmUrl.trim(),
     tts: {
       provider: ttsProvider,
@@ -514,6 +519,15 @@ export function AssistantArea() {
             plano y la llamada en curso no se corta.
           </p>
         </fieldset>
+
+        <VocabularyField
+          rows={vocabulary}
+          error={errorOf('vocabulary')}
+          onChange={(rows) => {
+            setVocabulary(rows)
+            dirty()
+          }}
+        />
 
         <VoiceField
           provider={ttsProvider}

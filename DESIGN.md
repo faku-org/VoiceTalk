@@ -118,7 +118,8 @@ Never mix: a button is never serif, a transcript turn is never Bricolage.
 
 - `dur-fast` 120 hover and press (press scales 0.98), `dur-panel` 180 popovers and docked panel, `dur-view` 200 fade between views, `dur-layout` 240 reflow. All on `ease` `cubic-bezier(0.2, 0, 0, 1)`.
 - Reduced motion: every duration becomes 0 except the view fade, which stays opacity only; the orb keeps its state but drops ambient motion.
-- The journal dictation card's edge glow follows the voice level (it is feedback of the mic, not ambient motion); under reduced motion it holds one steady glow while listening. Words of the newest line flip in once; none of it runs under reduced motion.
+- The journal dictation card is the Murmur effect: a mound of light rises from the card's bottom edge and breathes with the voice, particles fly to the words of each new line and the words rise in once. It is feedback of the mic, not ambient motion; under reduced motion the mound is still and the words appear without moving.
+- Journal screen: Ether centered above the card and kept in `listening` while the journal is open and not paused (she follows the voice level, so the user sees she hears); the controls in one horizontal row right above the input bar; every word of a line is a button (click to correct), the bookmark marks the line. When the journal ends the same card becomes the review with a "Listo" button. The Diarios view (`Ctrl+5`) is a list grouped by day or topic, a search box over all journals, and the journal open beside it with its related journals.
 - Motion explains a change of state; nothing delays an action.
 
 ## Ether

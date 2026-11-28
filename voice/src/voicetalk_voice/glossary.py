@@ -2,7 +2,8 @@
 
 Matching is case- and accent-insensitive on word n-grams (up to 3 words), with
 spaces removed before comparing, so "voice talk" matches "VoiceTalk". Exact
-matches (the term or a listed mis-hearing) always apply. Fuzzy matches apply
+matches (the term or a listed mis-hearing) always apply. A phonetic match applies
+when a span sounds like a term in Spanish ("Heater" ~ "Ether"). Fuzzy matches apply
 only to keys of at least `min_fuzzy_len` characters and similarity >= threshold.
 """
 
@@ -26,6 +27,25 @@ def _key(text: str) -> str:
     return "".join(c for c in stripped.casefold() if c.isalnum())
 
 
+_PHONETIC_MIN_LEN = 4
+
+
+def phonetic_key(text: str) -> str:
+    """Rough Spanish sound of a word: what the ear hears, not how it is spelled.
+
+    "Heater" and "Ether" both become "eter", "Cartecia" and "Cartesia" both "kartesia".
+    """
+    s = _key(text)
+    for old, new in (("th", "t"), ("ph", "f"), ("ck", "k"), ("qu", "k"), ("ll", "y"), ("w", "u")):
+        s = s.replace(old, new)
+    s = s.replace("h", "")
+    s = re.sub(r"c(?=[ei])", "s", s)
+    s = s.replace("c", "k").replace("z", "s").replace("v", "b").replace("y", "i")
+    # Vowel runs sound like one vowel to a Spanish ear ("ea" -> "e"); doubled consonants like one.
+    s = re.sub(r"([aeiou])[aeiou]+", r"\1", s)
+    return re.sub(r"([^aeiou])\1+", r"\1", s)
+
+
 @dataclass(frozen=True)
 class _Entry:
     canonical: str
@@ -35,6 +55,7 @@ class _Entry:
 @dataclass
 class Glossary:
     entries: dict[str, _Entry] = field(default_factory=dict)  # key -> entry
+    sounds: dict[str, _Entry] = field(default_factory=dict)  # phonetic key -> entry
     fuzzy_threshold: float = 0.85
     min_fuzzy_len: int = 5
 
@@ -52,9 +73,27 @@ class Glossary:
 
     def add(self, term: str, misheard: list[str]) -> None:
         entry = _Entry(canonical=term, key=_key(term))
+        if not entry.key:
+            return
         self.entries.setdefault(entry.key, entry)
+        sound = phonetic_key(term)
+        if len(sound) >= _PHONETIC_MIN_LEN:
+            self.sounds.setdefault(sound, entry)
         for form in misheard:
-            self.entries.setdefault(_key(form), entry)
+            if _key(form):
+                self.entries.setdefault(_key(form), entry)
+
+    def with_terms(self, extra: list[tuple[str, list[str]]]) -> Glossary:
+        """A copy with more terms (the user's own). Terms already in the base keep their canonical form."""
+        merged = Glossary(
+            entries=dict(self.entries),
+            sounds=dict(self.sounds),
+            fuzzy_threshold=self.fuzzy_threshold,
+            min_fuzzy_len=self.min_fuzzy_len,
+        )
+        for term, misheard in extra:
+            merged.add(term, misheard)
+        return merged
 
     def correct(self, text: str) -> str:
         if not text or not self.entries:
@@ -86,6 +125,10 @@ class Glossary:
             exact = self.entries.get(key)
             if exact is not None:
                 return exact, last
+            # Single words only: joined n-grams sound alike across word boundaries ("cartesia y" ~ "cartesia").
+            sound = phonetic_key(key) if n == 1 else ""
+            if len(sound) >= _PHONETIC_MIN_LEN and (heard := self.sounds.get(sound)) is not None:
+                return heard, last
             # Fuzzy only on single words: joined n-grams fuzzy-match across word
             # boundary ("y voicetalk" ~ "voicetalk"). Multi-word forms must be listed.
             if n > 1 or len(key) < self.min_fuzzy_len:

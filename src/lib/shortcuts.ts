@@ -15,6 +15,7 @@ export const SHORTCUT_IDS = [
   'nav.capture',
   'nav.discord',
   'nav.sessions',
+  'nav.journals',
   'nav.preferences',
   'sidebar.toggle',
   'call.toggle',
@@ -46,6 +47,12 @@ export const SHORTCUTS: ReadonlyArray<ShortcutDef> = [
     label: 'Ir a Sesiones',
     group: 'Navegación',
     default: 'Ctrl+4',
+  },
+  {
+    id: 'nav.journals',
+    label: 'Ir a Diarios',
+    group: 'Navegación',
+    default: 'Ctrl+5',
   },
   {
     id: 'nav.preferences',

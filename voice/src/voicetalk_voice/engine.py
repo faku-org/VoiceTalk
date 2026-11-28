@@ -81,6 +81,16 @@ class Engine:
                 self.pending = None
                 self._ready.set()
 
+    def set_hotwords(self, words: list[str]) -> None:
+        """Hand new hotwords to the current backend, if it supports them (Phonon)."""
+        backend = self._backend
+        apply = getattr(backend, "set_hotwords", None)
+        if apply is not None:
+            try:
+                apply(words)
+            except Exception:  # a bad hotword list must not take the model down
+                log.exception("set_hotwords failed")
+
     def wait_ready(self, timeout: float | None = None) -> bool:
         self._ready.wait(timeout)
         return self.status == "ready"

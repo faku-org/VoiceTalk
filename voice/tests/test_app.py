@@ -163,3 +163,17 @@ def test_ws_slot_is_freed_when_a_connection_closes() -> None:
         for _ in range(3):
             with client.websocket_connect("/stt"):
                 pass
+
+
+def test_put_glossary_adds_user_terms_and_hotwords() -> None:
+    engine = FakeEngine(text="hola heater desde cartecia")
+    app = create_app(_settings(), engine=engine)
+    with TestClient(app) as client:
+        reply = client.put(
+            "/glossary",
+            json={"terms": [{"term": "Zorbax", "misheard": ["sorvacs"]}, {"term": "  "}]},
+        )
+        assert reply.status_code == 200
+        assert reply.json() == {"terms": 1}
+    assert engine.hotwords[0] == "Zorbax"
+    assert len(engine.hotwords) <= 25

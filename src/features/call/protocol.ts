@@ -40,6 +40,7 @@ export interface AgentStep {
 }
 
 export type ServerEvent =
+  | { type: 'session'; id: string }
   | { type: 'agent'; state: AgentState }
   | { type: 'agent_step'; step: AgentStep }
   | { type: 'state'; state: CallState }
@@ -130,6 +131,10 @@ export function parseServerEvent(raw: string): ServerEvent | null {
   }
   if (!isRecord(data)) return null
   switch (data.type) {
+    case 'session':
+      return typeof data.id === 'string' && data.id
+        ? { type: 'session', id: data.id }
+        : null
     case 'agent':
       return typeof data.state === 'string' && AGENT_STATES.includes(data.state)
         ? { type: 'agent', state: data.state as AgentState }

@@ -42,8 +42,11 @@ Setup, environment variables, icons, signing key, GitHub secrets and releases: [
 - [0017: Hermes Agent](adr/0017-hermes-agent.md): Ether's hands. `voicetalk` profile (`bun run agent:profile`), OpenRouter or local model, privacy and data policy, `smart` approvals (Hermes' dangerous-command filter plus a cheap guardian model), Runs API client in core, `act` op, approval timeline, Tauri-managed gateway, real smoke results.
 - [0019: Key store and UI-local settings](adr/0019-key-store.md): every key in one place (`secrets.json` in core, applied to the env, never sent to the webview), import from `.env` or the system, provider choice beside the key; sidebar, shortcuts and accent as installation-local settings.
 
+- [0020: Journal review, library, search, links and own vocabulary](adr/0020-journal-review.md): phonetic glossary and user vocabulary pushed to the voice sidecar, respacing and level normalization, corrected and marked lines (migration 0005), `session` frame on `WS /call`, Diarios view, literal and semantic search, manual and automatic links.
+
 ## Fixes batches
 
+- [2026-11-27 (v0.22.0)](fixes-2026-11-27-v0.22.0/README.md): journal dictation fixes (glued words, quiet speech, own vocabulary), journal screen redone (Murmur effect, click to correct), review after recording, Diarios library, search, links.
 - [2026-11-27 (v0.21.0)](fixes-2026-11-27-v0.21.0/README.md): central keys, settings sections and full width, frameless window, gradient blur, hideable sidebar, shortcuts, accent theming, journal dictation card.
 - [2026-11-14 (v0.10.0)](fixes-2026-11-14-v0.10.0/README.md): Phonon default STT, model selection, prefs applied to the runtime.
 - [2026-11-14 (v0.9.1)](fixes-2026-11-14-v0.9.1/README.md): system audio cancellation, `</think>` leak, Ether in the call.

@@ -5,6 +5,7 @@ import {
   Headphones,
   History,
   MessagesSquare,
+  NotebookPen,
   Phone,
   Settings,
 } from 'lucide-react'
@@ -21,6 +22,7 @@ import { DiscordScreen, useDiscordStatus } from '@/features/discord'
 import type { DiscordStatusHandle } from '@/features/discord'
 import { PreferencesScreen } from '@/features/preferences/PreferencesScreen'
 import { SessionsScreen } from '@/features/sessions/SessionsScreen'
+import { JournalsScreen } from '@/features/journal/JournalsScreen'
 import { fadeVariants, transition } from '@/lib/motion'
 import { useLocalStore } from '@/lib/localStore'
 import { emitShortcut, type ShortcutId } from '@/lib/shortcuts'
@@ -33,13 +35,20 @@ import { TitleBar } from './TitleBar'
 import { useGlobalShortcuts } from './useShortcuts'
 import { useHermesGateway } from './useHermesGateway'
 
-type View = 'call' | 'capture' | 'discord' | 'sessions' | 'preferences'
+type View =
+  | 'call'
+  | 'capture'
+  | 'discord'
+  | 'sessions'
+  | 'journals'
+  | 'preferences'
 
 const NAV: ReadonlyArray<{ id: View; label: string; icon: LucideIcon }> = [
   { id: 'call', label: 'Llamada', icon: Phone },
   { id: 'capture', label: 'Capturar', icon: Headphones },
   { id: 'discord', label: 'Discord', icon: MessagesSquare },
   { id: 'sessions', label: 'Sesiones', icon: History },
+  { id: 'journals', label: 'Diarios', icon: NotebookPen },
   { id: 'preferences', label: 'Preferencias', icon: Settings },
 ]
 
@@ -61,6 +70,8 @@ function ViewBody({
       return <DiscordScreen handle={discord} />
     case 'sessions':
       return <SessionsScreen />
+    case 'journals':
+      return <JournalsScreen />
     case 'preferences':
       return <PreferencesScreen />
   }
@@ -148,6 +159,9 @@ export function AppShell() {
         return
       case 'nav.sessions':
         setView('sessions')
+        return
+      case 'nav.journals':
+        setView('journals')
         return
       case 'nav.preferences':
         setView('preferences')

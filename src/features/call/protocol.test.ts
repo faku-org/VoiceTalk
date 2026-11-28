@@ -75,6 +75,11 @@ describe('parseServerEvent', () => {
       type: 'state',
       state: 'thinking',
     })
+    expect(parseServerEvent('{"type":"session","id":"abc"}')).toEqual({
+      type: 'session',
+      id: 'abc',
+    })
+    expect(parseServerEvent('{"type":"session"}')).toBeNull()
     expect(parseServerEvent('{"type":"level","rms":0.2}')).toEqual({
       type: 'level',
       rms: 0.2,

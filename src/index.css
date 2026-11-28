@@ -151,35 +151,23 @@ body {
 }
 
 /*
- * Dictation card (journal). The edge glow follows the voice: JournalPad writes `--glow` (0..1) each
- * frame while listening. Under reduced motion it holds one steady value instead of moving.
+ * Dictation (journal): the page sits on a mound of dots that VoiceMound draws on a canvas. The words of the
+ * newest line rise into place out of a blur, one after another, as pieces from the mound settle on them.
  */
-.dictation-card {
-  --glow: 0;
-  border: 1px solid
-    color-mix(in srgb, var(--accent) calc(var(--glow) * 70%), var(--border));
-  box-shadow:
-    0 0 calc(var(--glow) * 28px) calc(var(--glow) * 2px)
-      color-mix(in srgb, var(--accent) calc(var(--glow) * 45%), transparent),
-    inset 0 0 calc(var(--glow) * 36px)
-      color-mix(in srgb, var(--accent) calc(var(--glow) * 16%), transparent);
-}
-
-/* Words of the newest line flip in one after another, like a page turning. */
 @media (prefers-reduced-motion: no-preference) {
-  .word-flip {
-    display: inline-block;
-    transform-origin: 50% 100%;
-    animation: word-flip 320ms cubic-bezier(0.2, 0, 0, 1) both;
-    animation-delay: calc(var(--i, 0) * 38ms);
+  .word-rise {
+    animation: word-rise 420ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
   }
-  @keyframes word-flip {
+  @keyframes word-rise {
     from {
       opacity: 0;
-      transform: translateY(0.5em) rotateX(-70deg);
+      filter: blur(6px);
+      transform: translateY(0.7em);
     }
     to {
       opacity: 1;
+      filter: none;
       transform: none;
     }
   }
