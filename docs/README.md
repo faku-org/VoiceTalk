@@ -44,8 +44,11 @@ Setup, environment variables, icons, signing key, GitHub secrets and releases: [
 
 - [0020: Journal review, library, search, links and own vocabulary](adr/0020-journal-review.md): phonetic glossary and user vocabulary pushed to the voice sidecar, respacing and level normalization, corrected and marked lines (migration 0005), `session` frame on `WS /call`, Diarios view, literal and semantic search, manual and automatic links.
 
+- [0021: Live journal text, summary visuals, session composer and settings tools](adr/0021-journal-live-text-visuals-and-tools.md): interim text (`?partials=1`), highlights over a selection (migration 0006), closed catalog of summary visuals (migration 0007), fixed composer with `@` and attachments, brain probe, service restart, Windows app icons.
+
 ## Fixes batches
 
+- [2026-11-28 (v0.23.0)](fixes-2026-11-28-v0.23.0/README.md): live words, correct/mark by selection, structured review with visuals, Ether gaze, capture icons, fixed composer with `@`/attachments/dictation, brand logos, endpoint and style tests, restart services, narrower fields.
 - [2026-11-27 (v0.22.0)](fixes-2026-11-27-v0.22.0/README.md): journal dictation fixes (glued words, quiet speech, own vocabulary), journal screen redone (Murmur effect, click to correct), review after recording, Diarios library, search, links.
 - [2026-11-27 (v0.21.0)](fixes-2026-11-27-v0.21.0/README.md): central keys, settings sections and full width, frameless window, gradient blur, hideable sidebar, shortcuts, accent theming, journal dictation card.
 - [2026-11-14 (v0.10.0)](fixes-2026-11-14-v0.10.0/README.md): Phonon default STT, model selection, prefs applied to the runtime.

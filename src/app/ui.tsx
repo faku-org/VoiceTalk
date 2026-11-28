@@ -31,21 +31,27 @@ export function Button({
 export const inputClass =
   'h-10 w-full rounded-control border border-border bg-surface px-3 text-body-lg text-text placeholder:text-muted aria-invalid:border-danger'
 
+/**
+ * One labelled field. It stops at a readable width: a short value (a model, an address) does not need the whole
+ * page. `wide` is for text areas.
+ */
 export function Field({
   label,
   hint,
   error,
   htmlFor,
+  wide = false,
   children,
 }: {
   label: string
   hint?: string
   error?: string | null
   htmlFor: string
+  wide?: boolean
   children: ReactNode
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className={`space-y-1.5 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
       <label htmlFor={htmlFor} className="block text-body-lg font-medium">
         {label}
       </label>

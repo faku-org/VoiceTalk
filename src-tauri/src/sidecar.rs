@@ -24,6 +24,8 @@ use serde::Serialize;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 const POLL_INTERVAL: Duration = Duration::from_millis(1000);
 const IO_TIMEOUT: Duration = Duration::from_millis(800);
+/// Pause between killing a sidecar tree and spawning it again.
+const RESTART_SETTLE: Duration = Duration::from_millis(600);
 
 /// `CREATE_NO_WINDOW`: child consoles stay hidden in the packaged app.
 #[cfg(windows)]
@@ -58,11 +60,13 @@ struct Slot {
     detail: Option<String>,
     /// Root pid of the sidecar, kept so shutdown can kill its whole tree.
     pid: Option<u32>,
+    /// Bumped on every (re)start. A watcher of an older run sees it changed and stops without touching the slot.
+    gen: u64,
 }
 
 impl Slot {
     fn new(port: u16) -> Self {
-        Slot { port, state: State::Starting, detail: None, pid: None }
+        Slot { port, state: State::Starting, detail: None, pid: None, gen: 0 }
     }
 
     fn info(&self) -> Info {
@@ -75,6 +79,8 @@ impl Slot {
 pub struct Supervisor {
     core: Arc<Mutex<Slot>>,
     voice: Arc<Mutex<Slot>>,
+    /// Kept for restarts. None when no ports could be reserved.
+    toolchain: Option<Arc<Toolchain>>,
 }
 
 /// Resolved once at startup. Paths are absolute so PATH is never consulted.
@@ -101,25 +107,74 @@ impl Supervisor {
         if let Some(reason) = port_error {
             mark_down(&core, "core", reason.clone());
             mark_down(&voice, "voice", reason);
-            return Supervisor { core, voice };
+            return Supervisor { core, voice, toolchain: None };
         }
 
-        let toolchain = Toolchain {
+        let toolchain = Arc::new(Toolchain {
             bun: resolve_exe("VT_BUN", &bun_candidates()),
             uv: resolve_exe("VT_UV", &uv_candidates()),
             repo_root,
+        });
+
+        let supervisor = Supervisor { core, voice, toolchain: Some(toolchain) };
+        supervisor.spawn_one(Which::Core);
+        supervisor.spawn_one(Which::Voice);
+        supervisor
+    }
+
+    fn slot(&self, which: Which) -> &Arc<Mutex<Slot>> {
+        match which {
+            Which::Core => &self.core,
+            Which::Voice => &self.voice,
+        }
+    }
+
+    /// Spawns one sidecar on its slot's port and starts its watcher. A failure marks the slot `down`.
+    fn spawn_one(&self, which: Which) {
+        let Some(toolchain) = &self.toolchain else { return };
+        let slot = Arc::clone(self.slot(which));
+        let (name, port, gen) = {
+            let mut guard = lock(&slot);
+            guard.gen += 1;
+            guard.state = State::Starting;
+            guard.detail = None;
+            (which.name(), guard.port, guard.gen)
         };
-
-        match spawn_core(&toolchain, core_port, voice_port) {
-            Ok(child) => watch(Arc::clone(&core), "core", child, core_port),
-            Err(reason) => mark_down(&core, "core", reason),
+        let spawned = match which {
+            Which::Core => spawn_core(toolchain, port, lock(&self.voice).port),
+            Which::Voice => spawn_voice(toolchain, port),
+        };
+        match spawned {
+            Ok(child) => watch(slot, name, child, port, gen),
+            Err(reason) => mark_down(&slot, name, reason),
         }
-        match spawn_voice(&toolchain, voice_port) {
-            Ok(child) => watch(Arc::clone(&voice), "voice", child, voice_port),
-            Err(reason) => mark_down(&voice, "voice", reason),
-        }
+    }
 
-        Supervisor { core, voice }
+    /// Stops and starts again the sidecars in `targets`, on the same ports (the webview keeps its core URL).
+    /// Blocks for a moment while the old process tree dies, so run it off the UI thread.
+    pub fn restart(&self, targets: &[Which]) -> Result<(), String> {
+        if self.toolchain.is_none() {
+            return Err("no hay puertos reservados: reinicia la aplicación".to_string());
+        }
+        for &which in targets {
+            let pid = {
+                let mut guard = lock(self.slot(which));
+                // Invalidates the old watcher before the process dies, so its exit does not mark the new run down.
+                guard.gen += 1;
+                guard.state = State::Starting;
+                guard.detail = None;
+                guard.pid.take()
+            };
+            if let Some(pid) = pid {
+                kill_tree(pid);
+            }
+        }
+        // Windows keeps the executable and the port locked for a moment after the kill.
+        thread::sleep(RESTART_SETTLE);
+        for &which in targets {
+            self.spawn_one(which);
+        }
+        Ok(())
     }
 
     pub fn status(&self) -> Status {
@@ -138,6 +193,32 @@ impl Supervisor {
             if let Some(pid) = pid {
                 kill_tree(pid);
             }
+        }
+    }
+}
+
+/// Which sidecar a restart is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Which {
+    Core,
+    Voice,
+}
+
+impl Which {
+    fn name(self) -> &'static str {
+        match self {
+            Which::Core => "core",
+            Which::Voice => "voice",
+        }
+    }
+
+    /// `core`, `voice` or `all`.
+    pub fn parse(target: &str) -> Option<Vec<Which>> {
+        match target {
+            "core" => Some(vec![Which::Core]),
+            "voice" => Some(vec![Which::Voice]),
+            "all" => Some(vec![Which::Voice, Which::Core]),
+            _ => None,
         }
     }
 }
@@ -269,21 +350,33 @@ fn forward<R: Read + Send + 'static>(name: &'static str, reader: R) {
 }
 
 /// One watcher per sidecar: records its pid, polls `/health` and reports exit.
-fn watch(slot: Arc<Mutex<Slot>>, name: &'static str, mut child: Child, port: u16) {
+fn watch(slot: Arc<Mutex<Slot>>, name: &'static str, mut child: Child, port: u16, gen: u64) {
     lock(&slot).pid = Some(child.id());
     println!("[sidecar] {name}: started on 127.0.0.1:{port} (pid {})", child.id());
 
     thread::spawn(move || {
         let started = Instant::now();
         loop {
+            // A restart replaced this run: its process is already killed, the slot belongs to the new watcher.
+            if lock(&slot).gen != gen {
+                let _ = child.kill();
+                let _ = child.wait();
+                return;
+            }
             match child.try_wait() {
                 Ok(Some(status)) => {
                     let reason = match status.code() {
                         Some(code) => format!("terminó con código {code}"),
                         None => "terminó por señal".to_string(),
                     };
-                    mark_down(&slot, name, reason);
-                    lock(&slot).pid = None;
+                    // Only the current run may mark the slot: a restart in between owns it now.
+                    let mut guard = lock(&slot);
+                    if guard.gen == gen {
+                        println!("[sidecar] {name}: down ({reason})");
+                        guard.state = State::Down;
+                        guard.detail = Some(reason);
+                        guard.pid = None;
+                    }
                     return;
                 }
                 Ok(None) => {}
@@ -295,6 +388,9 @@ fn watch(slot: Arc<Mutex<Slot>>, name: &'static str, mut child: Child, port: u16
 
             let healthy = probe_health(port);
             let mut guard = lock(&slot);
+            if guard.gen != gen {
+                continue;
+            }
             let previous = guard.state;
             if healthy {
                 guard.state = State::Healthy;

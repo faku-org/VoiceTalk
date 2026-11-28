@@ -130,6 +130,7 @@ Ether is the character from `@wefaber/orb/rig` (0.2.0+): a dotted sphere with ey
 - **Mood** (`setMood`) is rare and lasting: only neutral, happy, curious, focused, tired. The other six (surprised, sad, mischievous, proud, shy, bored) stay out. **Reactions** (`react`) are one-shot: nod, done, think, flash, hop. No spin, laugh or excited.
 - Voice: mic level feeds `body.listen`, playback feeds `body.speak`. Barge-in switches `speaking` to `listening` at once.
 - One Ether per screen, `awake` mode, fixed in place (`motion.x/y` fixed in the call screen; no `afk` wandering, no `sleep` during a call). She reflects the agent, never data loading. Never a spinner. Sound off by default.
+- Gaze and touch: her eyes follow the cursor over the window (easing back to center when it leaves), and a click on her plays a short one-shot reaction. Both stay inside the allowed reactions above and are off under reduced motion.
 - `aria-label` carries the state in words ("Ether: escuchando"). Under reduced motion the stage draws a calm frame twice a second.
 
 ## Privacy and recording
@@ -193,6 +194,9 @@ Proposed answers to the brief's open questions; kept until Faku changes them.
 
 - **Call screen with Ether.** On wide windows (`lg`), the orb sits in a fixed left column (about 280 px) with the state word, timer (`display`) and call controls under it; the transcript is the main content on the right. On narrow windows the orb sits on top at 120 px and the transcript scrolls below. Before the call starts the orb is centered alone with one primary button. Reason: content first. The transcript is what grows and what the user reads; Ether stays in place and never moves mid-call.
 - **Transcript and chat.** One timeline. Voice and text turns are the same `TranscriptTurn`; a text turn shows a `Keyboard` icon next to the speaker. The composer sits at the bottom of the call view and of every session detail. Two tabs would split one conversation in two.
+- **Composer.** Fixed height (80 px) with the text kept at the bottom, like Claude Chat and Open WebUI; it never grows with the conversation. Round 36 px send button (`r-full`, centered), attach, folder and dictation buttons on the left of it. `@` opens other sessions, a `<path>` in the text becomes an attachment chip.
+- **Journal review.** Sections with an icon each (summary, pending, topics, marked lines), then up to three visual blocks from a closed catalog (bar, line and pie charts, stats, flow). The model returns data; the app draws it.
+- **Brands and widths.** A product named in settings (Anthropic, OpenAI, DeepSeek, ...) shows its own mark. A field takes the width its content needs (`max-w-md`; `max-w-2xl` for text areas), never the whole page.
 - **Selection actions.** A floating `SelectionToolbar` over the selection with three visible actions (Responder, Corregir, Más). "Más" opens Continuar tema, Bifurcar, Resaltar. Right-click and `Shift+F10` open the same items as a context menu, so the keyboard path exists.
 - **Generative views.** Inline cards in the timeline at the agent's turn, as a leaf on the canvas (the card replaces the bubble, never sits inside it). Anything bigger than a card ("Ver todo") opens in the docked right panel.
 - **Computer use.** Each action is an `ApprovalStep` in a vertical timeline; the pending one carries the only primary button ("Permitir"). Ether shows `attention` while waiting and `working` while acting.

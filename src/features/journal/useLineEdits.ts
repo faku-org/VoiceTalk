@@ -1,9 +1,21 @@
 import { useState } from 'react'
-import { correctUtterance, markUtterance, type ReviewLine } from './api'
+import { highlightedWords, tokenize } from './text'
+import {
+  correctUtterance,
+  highlightUtterance,
+  markUtterance,
+  type ReviewLine,
+} from './api'
+
+const sameWords = (s: string) =>
+  tokenize(s)
+    .map((w) => w.core.toLowerCase())
+    .join(' ')
 
 interface Edit {
   text?: string
   marked?: boolean
+  highlights?: string[]
   original?: string
 }
 
@@ -30,6 +42,7 @@ export function useLineEdits(sessionId: string | null) {
         ...line,
         text: e.text ?? line.text,
         marked: e.marked ?? line.marked,
+        highlights: e.highlights ?? line.highlights,
         original: line.original ?? e.original ?? null,
       }
     })
@@ -38,12 +51,36 @@ export function useLineEdits(sessionId: string | null) {
     const next = text.trim()
     if (!sessionId || !next || next === line.text) return
     setError(null)
-    patch(line.id, { text: next, original: line.original ?? line.text })
+    // A marked stretch that the correction rewrote goes with it (core does the same).
+    const kept = line.highlights.filter(
+      (h) => highlightedWords(next, [h]).size > 0,
+    )
+    patch(line.id, {
+      text: next,
+      highlights: kept,
+      original: line.original ?? line.text,
+    })
     try {
       await correctUtterance(sessionId, line.id, next)
     } catch {
-      patch(line.id, { text: line.text })
+      patch(line.id, { text: line.text, highlights: line.highlights })
       setError('No se pudo guardar la corrección.')
+    }
+  }
+
+  /** Marks or unmarks a stretch of words inside a line. */
+  const highlight = async (line: ReviewLine, snippet: string, on: boolean) => {
+    const text = snippet.trim()
+    if (!sessionId || !text) return
+    const key = sameWords(text)
+    const rest = line.highlights.filter((h) => sameWords(h) !== key)
+    setError(null)
+    patch(line.id, { highlights: on ? [...rest, text] : rest })
+    try {
+      await highlightUtterance(sessionId, line.id, text, on)
+    } catch {
+      patch(line.id, { highlights: line.highlights })
+      setError('No se pudo guardar la marca.')
     }
   }
 
@@ -60,5 +97,12 @@ export function useLineEdits(sessionId: string | null) {
     }
   }
 
-  return { merge, correct, toggleMark, error, canEdit: sessionId !== null }
+  return {
+    merge,
+    correct,
+    toggleMark,
+    highlight,
+    error,
+    canEdit: sessionId !== null,
+  }
 }

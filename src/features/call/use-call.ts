@@ -39,6 +39,8 @@ export interface CallView {
   /** Agent timeline of this call: tasks and the permissions they asked for. */
   steps: AgentStep[]
   transcript: TranscriptEntry[]
+  /** Journal: the words heard so far in the sentence being spoken; '' between sentences. */
+  partial: string
   latency: { turn: number; latency: TurnLatency } | null
   error: string | null
 }
@@ -53,6 +55,7 @@ const INITIAL: CallView = {
   agent: 'idle',
   steps: [],
   transcript: [],
+  partial: '',
   latency: null,
   error: null,
 }
@@ -238,6 +241,11 @@ export function useCall(corePort: number | null, nativeMic = false) {
           break
         case 'level':
           micLevel.current = event.rms
+          break
+        case 'partial':
+          setView((v) =>
+            v.partial === event.text ? v : { ...v, partial: event.text },
+          )
           break
         case 'transcript':
           setView((v) => ({

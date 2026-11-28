@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link2, Unlink } from 'lucide-react'
+import {
+  Bookmark,
+  ChartPie,
+  FileText,
+  Link2,
+  ListTodo,
+  ScrollText,
+  Tags,
+  Unlink,
+  type LucideIcon,
+} from 'lucide-react'
 import { usePrefs } from '@/app/prefsContext'
 import { formatStarted, sessionLabel } from '@/features/sessions/format'
 import {
@@ -14,7 +24,9 @@ import {
 } from './api'
 import { EditableLine, type Remember } from './EditableLine'
 import { addVocabulary } from './text'
+import { topicIcon } from './topicIcons'
 import { useLineEdits } from './useLineEdits'
+import { Visuals } from './VisualBlocks'
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
@@ -154,6 +166,38 @@ function Related({
   )
 }
 
+/** Heading of a block of the review: an icon, the name and, when it helps, how many there are. */
+function Section({
+  icon: Icon,
+  title,
+  count,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  count?: number
+  children: React.ReactNode
+}) {
+  const id = `review-${title.toLowerCase().replace(/\s+/g, '-')}`
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h4
+        id={id}
+        className="flex items-center gap-2 text-body-lg font-semibold"
+      >
+        <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />
+        {title}
+        {count !== undefined && (
+          <span className="text-meta font-normal tabular-nums text-muted">
+            {count}
+          </span>
+        )}
+      </h4>
+      {children}
+    </section>
+  )
+}
+
 /** One journal open: its summary and topics, the lines (click a word to fix it, bookmark to mark) and its links. */
 export function JournalDetail({
   id,
@@ -213,56 +257,119 @@ export function JournalDetail({
       })
   }
 
+  const marked = lines.filter((l) => l.marked || l.highlights.length > 0)
+  const summary = data.summary
+
   return (
-    <article aria-labelledby="journal-title" className="space-y-6">
-      <header className="space-y-2">
+    <article aria-labelledby="journal-title" className="space-y-8">
+      <header className="space-y-1">
         <h3 id="journal-title" className="text-h3 font-semibold">
           {sessionLabel(data.title, data.startedAt)}
         </h3>
-        <p className="text-meta text-muted">{formatStarted(data.startedAt)}</p>
-        {data.summary && (
-          <>
-            <p className="text-body-lg">{data.summary.summary}</p>
-            {data.summary.raised.length > 0 && (
-              <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
-                {data.summary.raised.map((topic) => (
-                  <li
-                    key={topic}
-                    className="rounded-full bg-surface-3 px-2.5 py-0.5 text-meta"
-                  >
-                    {topic}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        <p className="text-meta text-muted">
+          {formatStarted(data.startedAt)} · {lines.length}{' '}
+          {lines.length === 1 ? 'línea' : 'líneas'}
+          {marked.length > 0 ? ` · ${marked.length} marcadas` : ''}
+        </p>
       </header>
 
-      <div className="rounded-3xl border border-border bg-surface-2 p-5">
-        <ol
-          aria-label="Transcripción"
-          className="space-y-2 text-body-lg leading-relaxed"
+      {summary && (
+        <Section icon={FileText} title="Resumen">
+          <p className="text-body-lg">{summary.summary}</p>
+        </Section>
+      )}
+
+      {summary && summary.raised.length > 0 && (
+        <Section icon={Tags} title="Temas" count={summary.raised.length}>
+          <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
+            {summary.raised.map((topic) => {
+              const Icon = topicIcon(topic)
+              return (
+                <li
+                  key={topic}
+                  className="flex items-center gap-1.5 rounded-full bg-surface-3 py-0.5 pr-2.5 pl-2 text-meta"
+                >
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  {topic}
+                </li>
+              )
+            })}
+          </ul>
+        </Section>
+      )}
+
+      {summary && summary.openQuestions.length > 0 && (
+        <Section
+          icon={ListTodo}
+          title="Para retomar"
+          count={summary.openQuestions.length}
         >
-          {lines.length === 0 && (
-            <li className="text-muted">Este diario no tiene líneas.</li>
+          <ul className="space-y-1.5 text-body-lg">
+            {summary.openQuestions.map((q) => (
+              <li key={q} className="flex gap-2">
+                <span
+                  className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent"
+                  aria-hidden="true"
+                />
+                {q}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {summary && summary.visuals.length > 0 && (
+        <Section icon={ChartPie} title="Para ver">
+          <Visuals visuals={summary.visuals} />
+        </Section>
+      )}
+
+      {marked.length > 0 && (
+        <Section icon={Bookmark} title="Marcado" count={marked.length}>
+          <ul className="space-y-1.5 text-body-lg">
+            {marked.map((l) => (
+              <li
+                key={l.id}
+                className="rounded-control border border-border bg-surface px-3 py-2"
+              >
+                {l.highlights.length > 0 && !l.marked
+                  ? l.highlights.join(' … ')
+                  : l.text}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section icon={ScrollText} title="Transcripción" count={lines.length}>
+        <div className="rounded-3xl border border-border bg-surface-2 p-5">
+          <ol
+            aria-label="Transcripción"
+            className="space-y-2 text-body-lg leading-relaxed"
+          >
+            {lines.length === 0 && (
+              <li className="text-muted">Este diario no tiene líneas.</li>
+            )}
+            {lines.map((line) => (
+              <EditableLine
+                key={line.id}
+                line={line}
+                editable
+                onCorrect={correct}
+                onMark={(l) => void edits.toggleMark(l)}
+                onHighlight={(l, snippet, on) =>
+                  void edits.highlight(l, snippet, on)
+                }
+              />
+            ))}
+          </ol>
+          {edits.error && (
+            <p role="alert" className="mt-3 text-meta text-danger">
+              {edits.error}
+            </p>
           )}
-          {lines.map((line) => (
-            <EditableLine
-              key={line.id}
-              line={line}
-              editable
-              onCorrect={correct}
-              onMark={(l) => void edits.toggleMark(l)}
-            />
-          ))}
-        </ol>
-        {edits.error && (
-          <p role="alert" className="mt-3 text-meta text-danger">
-            {edits.error}
-          </p>
-        )}
-      </div>
+        </div>
+      </Section>
 
       <Related id={id} journals={journals} onSelect={onSelect} />
     </article>

@@ -11,6 +11,8 @@ pub mod client;
 pub mod detect;
 #[cfg(windows)]
 pub mod detect_win;
+#[cfg(windows)]
+pub mod icon;
 pub mod mic;
 pub mod resample;
 #[cfg(windows)]
@@ -268,6 +270,15 @@ mod manager {
             .map_err(|e| e.to_string())?
     }
 
+    /// The Windows icon of the app behind `pid` as a PNG data URL (null when it cannot be read).
+    #[tauri::command]
+    pub async fn capture_app_icon(pid: u32) -> Option<String> {
+        tauri::async_runtime::spawn_blocking(move || super::icon::app_icon(pid))
+            .await
+            .ok()
+            .flatten()
+    }
+
     /// `platform` overrides the detected one (e.g. a browser the user says is Google Meet or "other").
     #[tauri::command]
     pub async fn capture_start(
@@ -441,7 +452,8 @@ mod native_mic {
 
 #[cfg(windows)]
 pub use manager::{
-    capture_list_sources, capture_start, capture_status, capture_stop, CaptureManager,
+    capture_app_icon, capture_list_sources, capture_start, capture_status, capture_stop,
+    CaptureManager,
 };
 #[cfg(windows)]
 pub use native_mic::{native_mic_start, native_mic_stop, NativeMicManager};

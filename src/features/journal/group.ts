@@ -6,7 +6,7 @@ export interface Group {
   rows: JournalRow[]
 }
 
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFKD')
     .replace(/\p{M}+/gu, '')
@@ -21,15 +21,17 @@ export function dayKey(ms: number): string {
   return `${d.getFullYear()}-${mm}-${dd}`
 }
 
+const DAY = { weekday: 'long', day: 'numeric', month: 'long' } as const
+const DAY_THIS_YEAR = new Intl.DateTimeFormat('es', DAY)
+const DAY_OTHER_YEAR = new Intl.DateTimeFormat('es', {
+  ...DAY,
+  year: 'numeric',
+})
+
 /** "Viernes, 27 de noviembre", with the year only when it is not this one. */
 export function dayLabel(ms: number, now: number = Date.now()): string {
   const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear()
-  const label = new Intl.DateTimeFormat('es', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: sameYear ? undefined : 'numeric',
-  }).format(new Date(ms))
+  const label = (sameYear ? DAY_THIS_YEAR : DAY_OTHER_YEAR).format(new Date(ms))
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 

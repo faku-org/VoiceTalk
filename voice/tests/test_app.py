@@ -109,6 +109,31 @@ def test_ws_segments_and_finals(wav: Path) -> None:
     assert engine.transcribed_samples[0] >= int(0.8 * 16_000)
 
 
+def test_ws_partials_are_opt_in_and_come_before_the_final(wav: Path) -> None:
+    settings = Settings(glossary_path=GLOSSARY_PATH, llm_url=None, partial_every_s=0.0)
+    pcm = read_pcm(wav)
+    chunk = int(16_000 * 2 * CHUNK_MS / 1000)
+
+    app = create_app(settings, engine=FakeEngine(text="hola VoiceTalk desde cartecia"))
+    with TestClient(app) as client, client.websocket_connect("/stt") as ws:
+        _stream(ws, pcm, chunk_bytes=chunk)
+        events = _collect(ws, 6)
+    assert not [e for e in events if e["type"] == "partial"]
+
+    app = create_app(settings, engine=FakeEngine(text="hola VoiceTalk desde cartecia"))
+    with TestClient(app) as client, client.websocket_connect("/stt?partials=1") as ws:
+        _stream(ws, pcm, chunk_bytes=chunk)
+        seen: list[dict] = []
+        while len([e for e in seen if e["type"] == "final"]) < 2:
+            seen.append(ws.receive_json())
+    partials = [e for e in seen if e["type"] == "partial"]
+    assert partials, "a journal link gets interim text while the person speaks"
+    # Interim text goes through the glossary like the final does.
+    assert all(p["text"] == "hola VoiceTalk desde Cartesia" for p in partials)
+    first_final = next(i for i, e in enumerate(seen) if e["type"] == "final")
+    assert any(i < first_final for i, e in enumerate(seen) if e["type"] == "partial")
+
+
 @pytest.mark.parametrize("chunk_bytes", [333, 640, 4096])
 def test_ws_accepts_arbitrary_frame_sizes(wav: Path, chunk_bytes: int) -> None:
     app = create_app(_settings(), engine=FakeEngine())

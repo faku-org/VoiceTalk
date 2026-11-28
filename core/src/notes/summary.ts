@@ -7,6 +7,7 @@ import {
   platformLabel,
 } from '../capture/platforms.ts'
 import type { SpeakerId, Summary } from './types.ts'
+import { VISUALS_RULES, parseVisuals } from './visuals.ts'
 
 const list = z.array(z.string().trim().min(1).max(300)).max(8)
 
@@ -15,9 +16,14 @@ export const summarySchema = z.object({
   summary: z.string().trim().min(1).max(1200),
   open_questions: list.optional(),
   raised: list.optional(),
+  // Checked one by one in parseVisuals: a bad block must not sink the summary.
+  visuals: z.array(z.unknown()).max(12).optional().catch(undefined),
 })
 
-export type SummaryDraft = Pick<Summary, 'summary' | 'openQuestions' | 'raised'>
+export type SummaryDraft = Pick<
+  Summary,
+  'summary' | 'openQuestions' | 'raised' | 'visuals'
+>
 
 export const SUMMARY_PROMPT = `Eres el modelo que resume conversaciones de VoiceTalk. Recibes la transcripción completa de una conversación por voz entre el usuario y el agente.
 Escribe en español neutro, con tono cálido y sencillo, sin juzgar ni diagnosticar. Usa "tú" si necesitas dirigirte a alguien; nunca uses voseo.
@@ -25,6 +31,7 @@ Responde solo con un JSON con estas claves:
 - "summary": dos o tres frases sobre de qué se habló.
 - "open_questions": lista de preguntas que quedaron sin responder o temas que conviene retomar (puede ser vacía).
 - "raised": lista de temas, personas o asuntos que salieron en la conversación (puede ser vacía).
+${VISUALS_RULES}
 No inventes nada que no esté en la transcripción.
 Ejemplo:
 Usuario: Mañana tengo la entrevista y estoy nervioso.
@@ -39,6 +46,7 @@ Responde solo con un JSON con estas claves:
 - "summary": dos o tres frases sobre de qué se habló y qué se acordó.
 - "open_questions": lista de pendientes, tareas o preguntas sin resolver (puede ser vacía).
 - "raised": lista de temas, personas o asuntos que salieron (puede ser vacía).
+${VISUALS_RULES}
 No inventes nada que no esté en la transcripción.
 Ejemplo:
 Usuario: ¿Quedamos el jueves para revisar el presupuesto?
@@ -53,6 +61,7 @@ Responde solo con un JSON con estas claves:
 - "summary": dos o tres frases sobre lo que el usuario contó, pensó o sintió.
 - "open_questions": lista de dudas, decisiones pendientes o cosas que dijo que quería hacer (puede ser vacía).
 - "raised": lista de temas, personas o asuntos que mencionó (puede ser vacía).
+${VISUALS_RULES}
 No inventes nada que no esté en la transcripción.
 Ejemplo:
 Usuario: Hoy terminé el informe, pero sigo dudando si le digo a Marta que me cambie de equipo.
@@ -61,7 +70,7 @@ Usuario: Tengo que decidirme antes del viernes.
 
 /** The model sees at most this many characters of transcript (the local context is 8k tokens). */
 export const SUMMARY_MAX_CHARS = 8000
-export const SUMMARY_MAX_TOKENS = 500
+export const SUMMARY_MAX_TOKENS = 800
 export const SUMMARY_TIMEOUT_MS = 60_000
 
 function clip(lines: Line[]): string {
@@ -97,6 +106,7 @@ export function parseSummary(text: string): SummaryDraft | null {
         summary: parsed.data.summary,
         openQuestions: parsed.data.open_questions ?? [],
         raised: parsed.data.raised ?? [],
+        visuals: parseVisuals(parsed.data.visuals),
       }
   }
   return null
@@ -112,6 +122,7 @@ export function fallbackSummary(lines: Line[]): SummaryDraft {
       : `Conversación de ${lines.length} intervenciones.`,
     openQuestions: [],
     raised: [],
+    visuals: [],
   }
 }
 
@@ -133,8 +144,9 @@ export async function summarize(
   }
 }
 
-export const formatDate = (ms: number): string =>
-  new Intl.DateTimeFormat('es', { dateStyle: 'long' }).format(new Date(ms))
+const LONG_DATE = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
+
+export const formatDate = (ms: number): string => LONG_DATE.format(new Date(ms))
 
 const WHO: Record<SpeakerId, string> = {
   user: 'usuario',

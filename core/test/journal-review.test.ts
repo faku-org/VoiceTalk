@@ -44,6 +44,7 @@ function journal(
       summary: opts.summary,
       openQuestions: [],
       raised: opts.raised ?? [],
+      visuals: [],
     })
 }
 
@@ -74,6 +75,40 @@ describe('correcting and marking lines', () => {
     expect(notes.utterances.mark('s1', 's1-0', true)?.marked).toBe(true)
     expect(notes.utterances.list('s1')[0]?.marked).toBe(true)
     expect(notes.utterances.mark('s1', 's1-0', false)?.marked).toBe(false)
+  })
+
+  test('highlight marks a stretch of words, once, and unmarks it', () => {
+    const { notes } = setup()
+    journal(notes, 's1', 100, ['Por ahora no hay nada, por ahora.'])
+    const on = notes.utterances.highlight('s1', 's1-0', 'Por ahora', true)
+    expect(on?.highlights).toEqual(['Por ahora'])
+    // The same words with other case or punctuation are the same stretch.
+    const again = notes.utterances.highlight('s1', 's1-0', 'por ahora,', true)
+    expect(again?.highlights).toEqual(['por ahora,'])
+    const off = notes.utterances.highlight('s1', 's1-0', 'POR AHORA', false)
+    expect(off?.highlights).toEqual([])
+  })
+
+  test('highlight ignores words that are not in the line, and unknown lines', () => {
+    const { notes } = setup()
+    journal(notes, 's1', 100, ['uno dos tres'])
+    expect(
+      notes.utterances.highlight('s1', 's1-0', 'cuatro', true)?.highlights,
+    ).toEqual([])
+    expect(notes.utterances.highlight('s1', 'nope', 'uno', true)).toBeNull()
+  })
+
+  test('a correction drops the highlights it rewrote and keeps the others', () => {
+    const { notes } = setup()
+    journal(notes, 's1', 100, ['Pos ahora voy a dormir'])
+    notes.utterances.highlight('s1', 's1-0', 'Pos ahora', true)
+    notes.utterances.highlight('s1', 's1-0', 'voy a dormir', true)
+    const fixed = notes.utterances.correct(
+      's1',
+      's1-0',
+      'Por ahora voy a dormir',
+    )
+    expect(fixed?.highlights).toEqual(['voy a dormir'])
   })
 })
 

@@ -15,8 +15,10 @@ export function TranscriptCard({
   listening,
   editable,
   empty,
+  partial = '',
   onCorrect,
   onMark,
+  onHighlight,
 }: {
   lines: ReadonlyArray<ReviewLine>
   levels: CallLevels
@@ -24,8 +26,11 @@ export function TranscriptCard({
   listening: boolean
   editable: boolean
   empty: string
+  /** The words heard so far in the sentence being spoken; shown as it comes, replaced by the saved line. */
+  partial?: string
   onCorrect: (line: ReviewLine, text: string, remember: Remember | null) => void
   onMark: (line: ReviewLine) => void
+  onHighlight: (line: ReviewLine, snippet: string, on: boolean) => void
 }) {
   const card = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLLIElement>(null)
@@ -35,7 +40,7 @@ export function TranscriptCard({
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [lines.length])
+  }, [lines.length, partial])
 
   // Pieces fly to the words of the line that just arrived.
   useLayoutEffect(() => {
@@ -65,7 +70,9 @@ export function TranscriptCard({
         aria-live="polite"
         className="relative z-10 max-h-[40dvh] flex-1 space-y-2 overflow-y-auto px-5 pt-5 pb-16 text-body-lg leading-relaxed"
       >
-        {lines.length === 0 && <li className="text-muted">{empty}</li>}
+        {lines.length === 0 && !partial && (
+          <li className="text-muted">{empty}</li>
+        )}
         {lines.map((line) => (
           <EditableLine
             key={line.id}
@@ -74,8 +81,17 @@ export function TranscriptCard({
             fresh={line.id === lastId && listening}
             onCorrect={onCorrect}
             onMark={onMark}
+            onHighlight={onHighlight}
           />
         ))}
+        {partial && (
+          <li className="text-muted" data-partial="">
+            {partial}
+            <span aria-hidden="true" className="ml-0.5 animate-pulse">
+              …
+            </span>
+          </li>
+        )}
         <li ref={end} aria-hidden="true" />
       </ol>
     </div>

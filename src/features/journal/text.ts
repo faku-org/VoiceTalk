@@ -38,6 +38,66 @@ export function replaceToken(
   return parts.filter(Boolean).join(' ')
 }
 
+/**
+ * Replaces the words `from`..`to` (inclusive, in either order) with `replacement`: the punctuation before the first
+ * word and after the last one stays. An empty replacement removes them.
+ */
+export function replaceRange(
+  text: string,
+  from: number,
+  to: number,
+  replacement: string,
+): string {
+  const words = tokenize(text)
+  const a = Math.min(from, to)
+  const b = Math.max(from, to)
+  const first = words[a]
+  const last = words[b]
+  if (!first || !last) return text
+  const next = replacement.trim()
+  const middle = next ? `${first.lead}${next}${last.trail}` : ''
+  return [
+    ...words.slice(0, a).map((w) => w.raw),
+    middle,
+    ...words.slice(b + 1).map((w) => w.raw),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** The words `from`..`to` as written, without the punctuation around the whole stretch: "Por ahora". */
+export function rangeText(text: string, from: number, to: number): string {
+  const words = tokenize(text)
+  const a = Math.min(from, to)
+  const b = Math.max(from, to)
+  const first = words[a]
+  const last = words[b]
+  if (!first || !last) return ''
+  const parts = words.slice(a, b + 1).map((w) => w.raw)
+  parts[0] = parts[0]!.slice(first.lead.length)
+  const end = parts.length - 1
+  parts[end] = parts[end]!.slice(0, parts[end]!.length - last.trail.length)
+  return parts.join(' ')
+}
+
+/** Indexes of the words covered by any of the highlighted snippets (matched by their words, ignoring case). */
+export function highlightedWords(
+  text: string,
+  highlights: ReadonlyArray<string>,
+): Set<number> {
+  const cores = tokenize(text).map((w) => w.core.toLowerCase())
+  const out = new Set<number>()
+  for (const snippet of highlights) {
+    const target = tokenize(snippet).map((w) => w.core.toLowerCase())
+    if (target.length === 0) continue
+    for (let i = 0; i + target.length <= cores.length; i++) {
+      if (target.every((w, k) => cores[i + k] === w))
+        for (let k = 0; k < target.length; k++) out.add(i + k)
+    }
+  }
+  return out
+}
+
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**

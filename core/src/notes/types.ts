@@ -1,3 +1,4 @@
+import type { Visual } from './visuals.ts'
 export type SessionStatus = 'active' | 'ended' | 'interrupted'
 export type NoteKind = 'internal' | 'external'
 export type SpeakerId = 'user' | 'agent' | 'remote'
@@ -27,6 +28,8 @@ export interface UtteranceRow {
   speakerName?: string | null
   /** Marked while reviewing a journal. */
   marked?: boolean
+  /** Stretches of words marked inside the line, as written. */
+  highlights?: string[]
   /** What the STT heard, once the line has been corrected by hand. */
   original?: string | null
 }
@@ -48,6 +51,8 @@ export interface Summary {
   summary: string
   openQuestions: string[]
   raised: string[]
+  /** Blocks the model chose to draw (closed catalog, see visuals.ts). */
+  visuals: Visual[]
 }
 
 /** A note without its vector: what search and the UI-facing layers see. */

@@ -27,6 +27,8 @@ export function registerNotes(builder: Builder): void {
         tEnd: t.exposeFloat('tEnd'),
         // Review: a line marked by the user, and what the STT heard once it was corrected by hand.
         marked: t.boolean({ resolve: (u) => u.marked === true }),
+        // Stretches of words marked inside the line.
+        highlights: t.stringList({ resolve: (u) => u.highlights ?? [] }),
         original: t.string({
           nullable: true,
           resolve: (u) => u.original ?? null,
@@ -39,6 +41,8 @@ export function registerNotes(builder: Builder): void {
       summary: t.exposeString('summary'),
       openQuestions: t.exposeStringList('openQuestions'),
       raised: t.exposeStringList('raised'),
+      // JSON of the blocks (closed catalog). The webview validates it again before drawing.
+      visuals: t.string({ resolve: (s) => JSON.stringify(s.visuals ?? []) }),
     }),
   })
 
@@ -133,6 +137,31 @@ export function registerNotes(builder: Builder): void {
         ctx
           .services()
           .notes.utterances.mark(args.sessionId, args.utteranceId, args.marked),
+    }),
+    highlightUtterance: t.field({
+      type: UtteranceType,
+      nullable: true,
+      args: {
+        sessionId: t.arg.string({ required: true }),
+        utteranceId: t.arg.string({ required: true }),
+        text: t.arg.string({ required: true }),
+        on: t.arg.boolean({ required: true }),
+      },
+      resolve: (_root, args, ctx) => {
+        const text = args.text.trim()
+        if (!text || text.length > MAX_LINE)
+          throw new Error(
+            `El texto debe tener entre 1 y ${MAX_LINE} caracteres.`,
+          )
+        return ctx
+          .services()
+          .notes.utterances.highlight(
+            args.sessionId,
+            args.utteranceId,
+            text,
+            args.on,
+          )
+      },
     }),
     linkSessions: t.boolean({
       args: {

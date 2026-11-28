@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  AppWindow,
   CircleAlert,
   CircleDot,
   Mic,
@@ -19,6 +18,7 @@ import {
   platformLabel,
   type CaptureSource,
 } from './protocol'
+import { AppIcon } from './AppIcon'
 import type { CaptureApi } from './use-capture'
 
 function Meter({ label, level }: { label: string; level: number }) {
@@ -84,7 +84,7 @@ function SourceRow({
             : 'border-border bg-surface hover:bg-surface-2'
         }`}
       >
-        <AppWindow className="size-5 shrink-0 text-muted" aria-hidden="true" />
+        <AppIcon name={source.name} pid={source.pid} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body-lg font-medium">
             {source.name}

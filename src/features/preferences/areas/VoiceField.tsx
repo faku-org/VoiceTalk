@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Play, Square } from 'lucide-react'
+import { BrandLogo } from '@/app/BrandLogo'
+import { brandOf } from '@/app/brandMarks'
 import { Button, Field, inputClass } from '@/app/ui'
 import { gql } from '@/app/coreClient'
 import { PcmPlayer } from '@/audio/player'
@@ -149,6 +151,9 @@ export function VoiceField({
                   }}
                   className="accent-(--accent)"
                 />
+                {brandOf(option.id) && (
+                  <BrandLogo brand={brandOf(option.id)!} />
+                )}
                 {option.name}
               </span>
               <span

@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 
 use capture::detect_win::{capture_detect_config, DetectManager};
 use capture::{
-    capture_list_sources, capture_start, capture_status, capture_stop, native_mic_start,
+    capture_app_icon, capture_list_sources, capture_start, capture_status, capture_stop, native_mic_start,
     native_mic_stop, CaptureManager, NativeMicManager,
 };
 use hermes::{HermesStatus, HermesSupervisor};
-use sidecar::{Status, Supervisor};
+use sidecar::{Status, Supervisor, Which};
 use tauri::{Manager, RunEvent, State};
 
 /// Starts the local Hermes gateway of `profile` if nothing answers on `url` yet (ADR 0017). Returns at once;
@@ -41,6 +41,15 @@ fn sidecar_status(supervisor: State<'_, Supervisor>) -> Status {
     supervisor.status()
 }
 
+/// Restarts `core`, `voice` or `all` on the same ports and returns the status right after. Async so the kill and
+/// the pause do not block the UI thread; the webview polls `sidecar_status` for the new state.
+#[tauri::command]
+async fn sidecar_restart(supervisor: State<'_, Supervisor>, target: String) -> Result<Status, String> {
+    let targets = Which::parse(&target).ok_or_else(|| "servicio desconocido".to_string())?;
+    supervisor.restart(&targets)?;
+    Ok(supervisor.status())
+}
+
 #[tauri::command]
 fn core_url(supervisor: State<'_, Supervisor>) -> String {
     supervisor.core_url()
@@ -65,10 +74,12 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             sidecar_status,
+            sidecar_restart,
             core_url,
             hermes_ensure,
             hermes_status,
             hermes_stop,
+            capture_app_icon,
             capture_list_sources,
             capture_start,
             capture_stop,

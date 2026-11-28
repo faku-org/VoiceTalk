@@ -54,9 +54,11 @@ function setup(withProviders = true) {
   const llm = new ThrowingLlm()
   const tts = new ThrowingTts()
   const links: Array<{ handlers: SttHandlers; frames: Uint8Array[] }> = []
+  const asked: Array<boolean | undefined> = []
   const session = new CallSession({
     mode: 'journal',
-    stt: (handlers): SttLink => {
+    stt: (handlers, opts): SttLink => {
+      asked.push(opts?.partials)
       const rec = { handlers, frames: [] as Uint8Array[] }
       links.push(rec)
       return { sendAudio: (f) => rec.frames.push(f), close: () => {} }
@@ -81,6 +83,7 @@ function setup(withProviders = true) {
     llm,
     tts,
     links,
+    asked,
     stt,
     states,
   }
@@ -123,6 +126,32 @@ describe('journal session', () => {
     // The transcript still reaches the client, final.
     const transcripts = h.json.filter((e) => e.type === 'transcript')
     expect(transcripts).toHaveLength(2)
+  })
+
+  test('asks for the words as they come, shows them, and clears them when the line is saved', () => {
+    const h = setup()
+    h.session.start()
+    expect(h.asked).toEqual([true])
+    h.stt({ type: 'speech_start', t: 0 })
+    h.stt({ type: 'partial', text: 'hoy salí' })
+    h.stt({ type: 'partial', text: 'hoy salí a caminar' })
+    h.stt({ type: 'speech_end', t: 1 })
+    h.stt(final('hoy salí a caminar'))
+    const partials = h.json.flatMap((e) =>
+      e.type === 'partial' ? [e.text] : [],
+    )
+    expect(partials).toEqual(['hoy salí', 'hoy salí a caminar', ''])
+    expect(h.added).toEqual(['user:hoy salí a caminar'])
+  })
+
+  test('paused: interim words are dropped', () => {
+    const h = setup()
+    h.session.start()
+    h.session.pause()
+    h.stt({ type: 'partial', text: 'nada' })
+    expect(h.json.some((e) => e.type === 'partial' && e.text === 'nada')).toBe(
+      false,
+    )
   })
 
   test('the orb is listening while the user talks and idle in the pauses, never thinking or speaking', () => {

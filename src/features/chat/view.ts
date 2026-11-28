@@ -20,8 +20,9 @@ export function itemSide(item: ChatItem): 'user' | 'other' {
 /** Text turns are the ones that were written; voice turns are transcript lines. */
 export const isTyped = (item: ChatItem): boolean => item.kind === 'message'
 
-const clock = (ms: number): string =>
-  new Intl.DateTimeFormat('es', { timeStyle: 'short' }).format(new Date(ms))
+const CLOCK = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
+
+const clock = (ms: number): string => CLOCK.format(new Date(ms))
 
 /** The offset inside its call when the call is known, else the time of day. */
 export function itemStamp(

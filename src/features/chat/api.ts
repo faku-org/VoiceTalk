@@ -1,4 +1,5 @@
 import { coreUrl, gql } from '@/app/coreClient'
+import { toWire } from './attachments'
 import {
   parseSse,
   type ChatStreamEvent,
@@ -80,6 +81,7 @@ export interface SendBody {
   text: string
   replyTo?: { kind: TargetKind; id: string } | null
   quote?: string | null
+  attachments?: ReturnType<typeof toWire>
 }
 
 export class SendError extends Error {
