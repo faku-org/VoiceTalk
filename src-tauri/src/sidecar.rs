@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+use crate::procs::{Group, Registry};
+
 /// A sidecar that has not answered `/health` within this window is reported `down`.
 /// Polling continues, so it flips to `healthy` if it comes up later (first `uv run`
 /// may install dependencies, hence the generous limit).
@@ -27,9 +29,8 @@ const IO_TIMEOUT: Duration = Duration::from_millis(800);
 /// Pause between killing a sidecar tree and spawning it again.
 const RESTART_SETTLE: Duration = Duration::from_millis(600);
 
-/// `CREATE_NO_WINDOW`: child consoles stay hidden in the packaged app.
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use crate::procs::CREATE_NO_WINDOW;
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -60,13 +61,15 @@ struct Slot {
     detail: Option<String>,
     /// Root pid of the sidecar, kept so shutdown can kill its whole tree.
     pid: Option<u32>,
+    /// Job Object of the current run (ADR 0022). Terminating it kills every descendant; dropping it too.
+    group: Option<Arc<Group>>,
     /// Bumped on every (re)start. A watcher of an older run sees it changed and stops without touching the slot.
     gen: u64,
 }
 
 impl Slot {
     fn new(port: u16) -> Self {
-        Slot { port, state: State::Starting, detail: None, pid: None, gen: 0 }
+        Slot { port, state: State::Starting, detail: None, pid: None, group: None, gen: 0 }
     }
 
     fn info(&self) -> Info {
@@ -81,6 +84,8 @@ pub struct Supervisor {
     voice: Arc<Mutex<Slot>>,
     /// Kept for restarts. None when no ports could be reserved.
     toolchain: Option<Arc<Toolchain>>,
+    /// Pids of every run, so a crash of the shell leaves nothing the next start cannot find.
+    registry: Arc<Registry>,
 }
 
 /// Resolved once at startup. Paths are absolute so PATH is never consulted.
@@ -94,7 +99,9 @@ impl Supervisor {
     /// Picks two free loopback ports, spawns both sidecars and starts one watcher
     /// per sidecar. Never fails: a sidecar that cannot start is reported as `down`
     /// with a reason, so the window still opens and the UI can say what is missing.
-    pub fn start(repo_root: PathBuf) -> Supervisor {
+    /// Before spawning, kills what a previous run of the shell left behind (registry).
+    pub fn start(repo_root: PathBuf, registry: Arc<Registry>) -> Supervisor {
+        registry.reap_previous();
         // Without two ports nothing can be spawned: both sidecars report down.
         let (core_port, voice_port, port_error) = match two_free_ports() {
             Ok((a, b)) => (a, b, None),
@@ -107,7 +114,7 @@ impl Supervisor {
         if let Some(reason) = port_error {
             mark_down(&core, "core", reason.clone());
             mark_down(&voice, "voice", reason);
-            return Supervisor { core, voice, toolchain: None };
+            return Supervisor { core, voice, toolchain: None, registry };
         }
 
         let toolchain = Arc::new(Toolchain {
@@ -116,7 +123,7 @@ impl Supervisor {
             repo_root,
         });
 
-        let supervisor = Supervisor { core, voice, toolchain: Some(toolchain) };
+        let supervisor = Supervisor { core, voice, toolchain: Some(toolchain), registry };
         supervisor.spawn_one(Which::Core);
         supervisor.spawn_one(Which::Voice);
         supervisor
@@ -140,12 +147,13 @@ impl Supervisor {
             guard.detail = None;
             (which.name(), guard.port, guard.gen)
         };
+        let group = Group::new().map(Arc::new);
         let spawned = match which {
-            Which::Core => spawn_core(toolchain, port, lock(&self.voice).port),
-            Which::Voice => spawn_voice(toolchain, port),
+            Which::Core => spawn_core(toolchain, port, lock(&self.voice).port, group.as_deref()),
+            Which::Voice => spawn_voice(toolchain, port, group.as_deref()),
         };
         match spawned {
-            Ok(child) => watch(slot, name, child, port, gen),
+            Ok(child) => watch(slot, name, child, port, gen, group, Arc::clone(&self.registry)),
             Err(reason) => mark_down(&slot, name, reason),
         }
     }
@@ -157,17 +165,15 @@ impl Supervisor {
             return Err("no hay puertos reservados: reinicia la aplicación".to_string());
         }
         for &which in targets {
-            let pid = {
+            let (pid, group) = {
                 let mut guard = lock(self.slot(which));
                 // Invalidates the old watcher before the process dies, so its exit does not mark the new run down.
                 guard.gen += 1;
                 guard.state = State::Starting;
                 guard.detail = None;
-                guard.pid.take()
+                (guard.pid.take(), guard.group.take())
             };
-            if let Some(pid) = pid {
-                kill_tree(pid);
-            }
+            stop_run(which.name(), pid, group, &self.registry);
         }
         // Windows keeps the executable and the port locked for a moment after the kill.
         thread::sleep(RESTART_SETTLE);
@@ -186,15 +192,31 @@ impl Supervisor {
         format!("http://127.0.0.1:{}", lock(&self.core).port)
     }
 
-    /// Kills both sidecar trees. Called on app exit.
+    /// Kills both sidecar trees. Called on app exit (a crash is covered by the Job Objects closing).
     pub fn shutdown(&self) {
-        for slot in [&self.core, &self.voice] {
-            let pid = lock(slot).pid.take();
+        for which in [Which::Core, Which::Voice] {
+            let (pid, group) = {
+                let mut guard = lock(self.slot(which));
+                guard.gen += 1;
+                (guard.pid.take(), guard.group.take())
+            };
+            stop_run(which.name(), pid, group, &self.registry);
+        }
+    }
+}
+
+/// Stops one run of a sidecar: the whole job when there is one (reaches orphaned grandchildren), else the tree
+/// by parent pid. Then whatever the registry still holds for it.
+pub(crate) fn stop_run(name: &str, pid: Option<u32>, group: Option<Arc<Group>>, registry: &Registry) {
+    match group {
+        Some(group) => group.terminate(),
+        None => {
             if let Some(pid) = pid {
                 kill_tree(pid);
             }
         }
     }
+    registry.reap_owner(name);
 }
 
 /// Which sidecar a restart is about.
@@ -296,7 +318,7 @@ fn uv_candidates() -> Vec<PathBuf> {
     out
 }
 
-fn spawn_core(tc: &Toolchain, port: u16, voice_port: u16) -> Result<Child, String> {
+fn spawn_core(tc: &Toolchain, port: u16, voice_port: u16, group: Option<&Group>) -> Result<Child, String> {
     let bun = tc.bun.as_ref().map_err(Clone::clone)?;
     let entry = tc.repo_root.join("core").join("src").join("index.ts");
     if !entry.is_file() {
@@ -307,10 +329,10 @@ fn spawn_core(tc: &Toolchain, port: u16, voice_port: u16) -> Result<Child, Strin
         .current_dir(&tc.repo_root)
         .env("VT_CORE_PORT", port.to_string())
         .env("VT_VOICE_PORT", voice_port.to_string());
-    launch("core", cmd)
+    launch("core", cmd, group)
 }
 
-fn spawn_voice(tc: &Toolchain, port: u16) -> Result<Child, String> {
+fn spawn_voice(tc: &Toolchain, port: u16, group: Option<&Group>) -> Result<Child, String> {
     let uv = tc.uv.as_ref().map_err(Clone::clone)?;
     if !tc.repo_root.join("voice").join("pyproject.toml").is_file() {
         return Err("voice/pyproject.toml no existe todavía".to_string());
@@ -319,19 +341,25 @@ fn spawn_voice(tc: &Toolchain, port: u16) -> Result<Child, String> {
     cmd.args(["run", "--project", "voice", "voicetalk-voice", "--port"])
         .arg(port.to_string())
         .current_dir(&tc.repo_root);
-    launch("voice", cmd)
+    launch("voice", cmd, group)
 }
 
-/// Spawns with piped output, forwards each line to this process's stdout tagged
-/// with the sidecar name, and returns the child for the watcher.
-fn launch(name: &'static str, mut cmd: Command) -> Result<Child, String> {
+/// Spawns with piped output (inside `group` when there is one), forwards each line to this process's stdout
+/// tagged with the sidecar name, and returns the child for the watcher.
+fn launch(name: &'static str, mut cmd: Command, group: Option<&Group>) -> Result<Child, String> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    let mut child = cmd.spawn().map_err(|e| format!("no se pudo iniciar: {e}"))?;
+    let spawned = match group {
+        Some(group) => group.spawn(&mut cmd),
+        None => {
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(CREATE_NO_WINDOW);
+            }
+            cmd.spawn()
+        }
+    };
+    let mut child = spawned.map_err(|e| format!("no se pudo iniciar: {e}"))?;
     if let Some(out) = child.stdout.take() {
         forward(name, out);
     }
@@ -349,9 +377,23 @@ fn forward<R: Read + Send + 'static>(name: &'static str, reader: R) {
     });
 }
 
-/// One watcher per sidecar: records its pid, polls `/health` and reports exit.
-fn watch(slot: Arc<Mutex<Slot>>, name: &'static str, mut child: Child, port: u16, gen: u64) {
-    lock(&slot).pid = Some(child.id());
+/// One watcher per sidecar: records its pids, polls `/health` and reports exit. When the root exits, the rest of
+/// its job goes with it, so a dead `uv` never leaves Python running.
+fn watch(
+    slot: Arc<Mutex<Slot>>,
+    name: &'static str,
+    mut child: Child,
+    port: u16,
+    gen: u64,
+    group: Option<Arc<Group>>,
+    registry: Arc<Registry>,
+) {
+    {
+        let mut guard = lock(&slot);
+        guard.pid = Some(child.id());
+        guard.group = group.clone();
+    }
+    registry.record(name, &[child.id()]);
     println!("[sidecar] {name}: started on 127.0.0.1:{port} (pid {})", child.id());
 
     thread::spawn(move || {
@@ -376,6 +418,9 @@ fn watch(slot: Arc<Mutex<Slot>>, name: &'static str, mut child: Child, port: u16
                         guard.state = State::Down;
                         guard.detail = Some(reason);
                         guard.pid = None;
+                        let group = guard.group.take();
+                        drop(guard);
+                        stop_run(name, None, group, &registry);
                     }
                     return;
                 }
@@ -383,6 +428,13 @@ fn watch(slot: Arc<Mutex<Slot>>, name: &'static str, mut child: Child, port: u16
                 Err(err) => {
                     mark_down(&slot, name, format!("no se pudo consultar el proceso: {err}"));
                     return;
+                }
+            }
+
+            if let Some(group) = &group {
+                let pids = group.pids();
+                if !pids.is_empty() {
+                    registry.record(name, &pids);
                 }
             }
 

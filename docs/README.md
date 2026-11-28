@@ -46,9 +46,12 @@ Setup, environment variables, icons, signing key, GitHub secrets and releases: [
 
 - [0021: Live journal text, summary visuals, session composer and settings tools](adr/0021-journal-live-text-visuals-and-tools.md): interim text (`?partials=1`), highlights over a selection (migration 0006), closed catalog of summary visuals (migration 0007), fixed composer with `@` and attachments, brain probe, service restart, Windows app icons.
 
+- [0022: Sidecar lifetime](adr/0022-sidecar-lifetime.md): Job Object per run with kill-on-close and a pid registry reaped at startup, so no orphan locks the venv launcher (voice exit code 2).
+
 ## Fixes batches
 
 - [2026-11-28 (v0.24.1)](fixes-2026-11-28-v0.24.1/README.md): open-issue triage (evidence for the v0.23.0 batch), react-doctor debt (prefs retry, fetch status, `usePoll`, parallel core loops).
+- [2026-11-28 (v0.24.2)](fixes-2026-11-28-v0.24.2/README.md): voice service exit code 2 (orphan locks the venv launcher), sidecar Job Object and pid registry.
 - [2026-11-28 (v0.24.0)](fixes-2026-11-28-v0.24.0/README.md): shared Segmented/Select/Slider/ColorPicker primitives, tablists that hug their content, sliding markers without loading flash, glass settings nav, balanced brand marks, Hermes profile list, API key validation, autosave.
 - [2026-11-28 (v0.23.1)](fixes-2026-11-28-v0.23.1/README.md): STT language guard, call 401 (stale key in the provider cache), Call screen aligned with the journal design system.
 - [2026-11-28 (v0.23.0)](fixes-2026-11-28-v0.23.0/README.md): live words, correct/mark by selection, structured review with visuals, Ether gaze, capture icons, fixed composer with `@`/attachments/dictation, brand logos, endpoint and style tests, restart services, narrower fields.
