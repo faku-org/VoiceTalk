@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { addVocabulary, replaceToken, tokenize } from './text'
+import {
+  addVocabulary,
+  highlightedWords,
+  rangeText,
+  replaceRange,
+  replaceToken,
+  tokenize,
+} from './text'
 
 describe('tokenize', () => {
   test('keeps punctuation apart from the word', () => {
@@ -28,6 +35,40 @@ describe('replaceToken', () => {
   test('empty removes the word; a bad index changes nothing', () => {
     expect(replaceToken('uno dos tres', 1, '  ')).toBe('uno tres')
     expect(replaceToken('uno dos', 5, 'x')).toBe('uno dos')
+  })
+})
+
+describe('replaceRange', () => {
+  test('replaces several words at once and keeps the outer punctuation', () => {
+    expect(replaceRange('Pos ahora, voy a dormir', 0, 1, 'Por ahora')).toBe(
+      'Por ahora, voy a dormir',
+    )
+  })
+  test('works with the ends in either order and removes on empty', () => {
+    expect(replaceRange('uno dos tres cuatro', 2, 1, 'x')).toBe('uno x cuatro')
+    expect(replaceRange('uno dos tres', 0, 1, '')).toBe('tres')
+    expect(replaceRange('uno dos', 4, 5, 'x')).toBe('uno dos')
+  })
+})
+
+describe('rangeText', () => {
+  test('gives the words as written, without the outer punctuation', () => {
+    expect(rangeText('¿Qué dices, hoy?', 0, 2)).toBe('Qué dices, hoy')
+    expect(rangeText('Hola Ether.', 1, 1)).toBe('Ether')
+    expect(rangeText('uno', 3, 4)).toBe('')
+  })
+})
+
+describe('highlightedWords', () => {
+  test('covers the words of each snippet, ignoring case and punctuation', () => {
+    const set = highlightedWords('Por ahora, no hay nada. Por ahora.', [
+      'por ahora',
+    ])
+    expect([...set].sort()).toEqual([0, 1, 5, 6])
+  })
+  test('a snippet that is not in the text covers nothing', () => {
+    expect(highlightedWords('uno dos', ['tres']).size).toBe(0)
+    expect(highlightedWords('uno dos', ['  ']).size).toBe(0)
   })
 })
 

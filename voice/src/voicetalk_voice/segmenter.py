@@ -64,6 +64,16 @@ class Segmenter:
             events.extend(self._process_frame(frame))
         return events
 
+    @property
+    def in_speech(self) -> bool:
+        return self._in_speech
+
+    def current_audio(self) -> np.ndarray | None:
+        """The speech heard so far in the open segment (a copy), or None between segments. For interim text."""
+        if not self._in_speech or not self._segment:
+            return None
+        return np.concatenate(self._segment)
+
     def _process_frame(self, frame: np.ndarray) -> list[SegmenterEvent]:
         events: list[SegmenterEvent] = []
         detected = self._detector.feed(frame)

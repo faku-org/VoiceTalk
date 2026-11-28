@@ -1,6 +1,17 @@
 import { GraphQLError } from 'graphql'
 import { getAgentService, type AgentStatus } from '../agent/service.ts'
-import { EFFORTS, KEY_ENV, PROVIDERS, STYLES } from '../llm/presets.ts'
+import {
+  probeBrain,
+  type ProbeOptions,
+  type ProbeResult,
+} from '../llm/probe.ts'
+import {
+  EFFORTS,
+  KEY_ENV,
+  PROVIDERS,
+  STYLES,
+  type BrainPrefs,
+} from '../llm/presets.ts'
 import {
   DETECT_RULES,
   STT_MODELS,
@@ -23,6 +34,15 @@ export const ttsPreviewHooks: {
   env: () => Record<string, string | undefined>
   make: typeof createTtsProvider | undefined
 } = { env: () => process.env, make: undefined }
+
+/** Test seam for the brain test: the provider factory (the real one talks to a model). */
+export const brainProbeHooks: { make: ProbeOptions['make'] } = {
+  make: undefined,
+}
+
+const PROBE_PROMPT_MAX = 400
+const PROBE_PROMPT =
+  'Preséntate en una frase y dime qué puedes hacer por mí hoy.'
 
 // Registered from graphql/schema.ts with one call, so the shared schema file
 // only gains an import and a line. The builder generic is erased on purpose:
@@ -308,6 +328,17 @@ export function registerPrefs(builder: AnyBuilder): void {
       }),
     })
 
+  const BrainProbe = builder.objectRef<ProbeResult>('BrainProbe').implement({
+    fields: (t) => ({
+      ok: t.exposeBoolean('ok'),
+      ms: t.exposeInt('ms'),
+      text: t.exposeString('text'),
+      error: t.exposeString('error', { nullable: true }),
+      provider: t.exposeString('provider'),
+      model: t.exposeString('model', { nullable: true }),
+    }),
+  })
+
   const BrainInput = builder.inputType('BrainPreferenceInput', {
     fields: (t) => ({
       provider: t.field({ type: BrainProvider }),
@@ -462,6 +493,41 @@ export function registerPrefs(builder: AnyBuilder): void {
           }
           throw err
         }
+      },
+    }),
+    // Tries what is on screen (not what is saved): fields left out fall back to the saved brain.
+    testBrain: t.field({
+      type: BrainProbe,
+      args: {
+        brain: t.arg({ type: BrainInput, required: true }),
+        prompt: t.arg.string(),
+        persona: t.arg.boolean(),
+        llmUrl: t.arg.string(),
+      },
+      resolve: (
+        _root: unknown,
+        args: {
+          brain: unknown
+          prompt?: string | null
+          persona?: boolean | null
+          llmUrl?: string | null
+        },
+      ) => {
+        const prefs = getPrefsStore().get()
+        const brain = {
+          ...prefs.brain,
+          ...(stripNulls(args.brain) as Partial<BrainPrefs>),
+        }
+        return probeBrain({
+          brain,
+          llmUrl: args.llmUrl?.trim() || prefs.llmUrl,
+          prompt: (args.prompt?.trim() || PROBE_PROMPT).slice(
+            0,
+            PROBE_PROMPT_MAX,
+          ),
+          persona: args.persona ?? true,
+          make: brainProbeHooks.make,
+        })
       },
     }),
     previewVoice: t.field({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toWire, type Attachment } from './attachments'
 import {
   fetchLiveThread,
   fetchMainThread,
@@ -126,7 +127,11 @@ export function useChat(source: ChatSource) {
   }, [key, kind, sessionId, forkId])
 
   const send = useCallback(
-    async (text: string, override?: ComposerTarget | null) => {
+    async (
+      text: string,
+      override?: ComposerTarget | null,
+      attachments: readonly Attachment[] = [],
+    ) => {
       const id = threadRef.current
       const body = text.trim()
       if (!id || !body || sendingRef.current) return false
@@ -146,6 +151,7 @@ export function useChat(source: ChatSource) {
             text: body,
             replyTo: sent ? { kind: sent.kind, id: sent.id } : null,
             quote: sent?.quote ?? null,
+            attachments: toWire(attachments),
           },
           (ev) => {
             if (threadRef.current !== id) return

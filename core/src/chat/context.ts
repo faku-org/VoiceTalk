@@ -34,7 +34,13 @@ export const RESUME_PROMPT =
 export interface ContextInput {
   /** Thread timeline before the new message, oldest first. */
   items: TimelineItem[]
-  newMessage: { text: string; replyTo: ReplyRef | null; quote: string | null }
+  newMessage: {
+    text: string
+    replyTo: ReplyRef | null
+    quote: string | null
+    /** Resolved attachments (see attachments.ts), as text blocks. */
+    attached?: string[]
+  }
   /** Private notes relevant to the message. They reach the system prompt only. */
   recall?: string[]
   /** Offer the operations (a turn after a resume does not offer `resume`). */
@@ -88,6 +94,7 @@ export function frameUserMessage(m: ContextInput['newMessage']): string {
       `Fragmento seleccionado:\n> ${clip(m.quote.trim(), QUOTE_CHARS).replace(/\n/g, '\n> ')}`,
     )
   }
+  for (const block of m.attached ?? []) parts.push(block)
   parts.push(m.text)
   return parts.join('\n\n')
 }

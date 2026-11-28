@@ -5,6 +5,7 @@ import {
   sessionLabel,
   sourceLabel,
 } from '@/features/sessions/format'
+import { type Attachment } from './attachments'
 import { ChatItemView } from './ChatItemView'
 import { Composer } from './Composer'
 import {
@@ -82,6 +83,7 @@ export function Conversation({
   const chat = useChat(source)
   const { timeline, draft, target, forked } = chat
   const [text, setText] = useState('')
+  const [attachments, setAttachments] = useState<Attachment[]>([])
   const [sel, setSel] = useState<Selection | null>(null)
   const logRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -250,12 +252,17 @@ export function Conversation({
 
   const submit = async () => {
     const body = text
+    const clips = attachments
     if (!body.trim() || chat.sending) return
     setText('')
+    setAttachments([])
     stickRef.current = true
-    const sent = await chat.send(body)
+    const sent = await chat.send(body, undefined, clips)
     // A refused message goes back to the box, not lost.
-    if (!sent) setText(body)
+    if (!sent) {
+      setText(body)
+      setAttachments(clips)
+    }
   }
 
   const draftItem: ChatItem | null = draft
@@ -370,6 +377,9 @@ export function Conversation({
         target={target}
         onClearTarget={() => chat.setTarget(null)}
         inputRef={inputRef}
+        attachments={attachments}
+        onAttachments={setAttachments}
+        currentSessionId={threadSessionId}
       />
     </section>
   )

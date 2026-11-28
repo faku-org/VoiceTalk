@@ -5,10 +5,11 @@ STT model (ADR 0011)
 - POST /stt/model {"id":str} -> 202; loads it in the background, the current model keeps serving
   until the new one is ready. /health reports progress (`model`, `pending`, `error`).
 
-WS /stt protocol
+WS /stt protocol (`/stt?partials=1` also asks for `partial` events)
 - client -> server: binary frames, pcm_s16le mono 16 kHz, any frame size.
 - server -> client (JSON text):
   - {"type":"speech_start","t":sec}
+  - {"type":"partial","text":str}   (about every 0.6 s while speaking: the speech so far; the final replaces it)
   - {"type":"speech_end","t":sec}
   - {"type":"final","text":str,"raw":str,"t_start":sec,"t_end":sec,"stt_ms":int}
   - {"type":"error","message":str}   (ASR failure or model not loaded; connection stays open)
@@ -39,6 +40,9 @@ from .llm import LlmCorrector
 from .segmenter import Detector, Segmenter, SpeechEnd, SpeechStart
 from .spacing import has_glued_words
 
+PARTIAL_EVERY_S = 0.6  # default for `Settings.partial_every_s`: how often the text of the speech so far is refreshed
+PARTIAL_MAX_SAMPLES = 20 * 16_000  # past 20 s of one breath the interim text stops; the final still comes
+
 log = logging.getLogger(__name__)
 
 DEFAULT_GLOSSARY = Path(__file__).resolve().parents[2] / "glossary.toml"
@@ -56,6 +60,8 @@ class Settings:
     max_clients: int = DEFAULT_MAX_CLIENTS
     # VT_STT_MODEL: model loaded at start (phonon | canary | fluid). Core switches it from preferences.
     stt_model: str = "phonon"
+    # Seconds between interim texts on links that ask for them (`/stt?partials=1`); a journal does.
+    partial_every_s: float = PARTIAL_EVERY_S
 
     @classmethod
     def from_env(cls, glossary_path: Path | None = None) -> Settings:
@@ -222,6 +228,29 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
                 }
             )
 
+        wants_partials = ws.query_params.get("partials") == "1"
+        partial_busy = False
+        last_partial = 0.0
+        interim_tasks: set[asyncio.Task[None]] = set()
+
+        async def interim() -> None:
+            """Text of the speech so far, while the person is still talking. Cheap path: no LLM, never delays a final."""
+            nonlocal partial_busy, last_partial
+            audio = segmenter.current_audio()
+            if audio is None or len(audio) > PARTIAL_MAX_SAMPLES:
+                return
+            partial_busy = True
+            try:
+                raw = await loop.run_in_executor(asr_pool, engine.transcribe, normalize_level(audio))
+                # The segment may have ended while this ran: the final is the truth then.
+                if segmenter.in_speech and raw.strip():
+                    out.put_nowait({"type": "partial", "text": active["glossary"].correct(raw)})
+            except Exception:
+                log.debug("interim transcription failed", exc_info=True)
+            finally:
+                partial_busy = False
+                last_partial = time.perf_counter()
+
         async def sender() -> None:
             while True:
                 await ws.send_json(await out.get())
@@ -247,6 +276,16 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
                     else:
                         out.put_nowait({"type": "speech_end", "t": round(event.t_end, 3)})
                         segments.put_nowait(event)
+                if (
+                    wants_partials
+                    and segmenter.in_speech
+                    and not partial_busy
+                    and segments.empty()
+                    and time.perf_counter() - last_partial >= settings.partial_every_s
+                ):
+                    task = asyncio.create_task(interim())
+                    interim_tasks.add(task)
+                    task.add_done_callback(interim_tasks.discard)
         except WebSocketDisconnect:
             pass
         finally:

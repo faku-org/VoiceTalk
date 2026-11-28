@@ -187,28 +187,35 @@ export class CallSession {
 
   private connectStt(): void {
     if (!this.active) return
-    const link: SttLink = this.d.stt({
-      onEvent: (event) => {
-        if (link === this.link) this.onStt(event)
+    const link: SttLink = this.d.stt(
+      {
+        onEvent: (event) => {
+          if (link === this.link) this.onStt(event)
+        },
+        onClose: (code, reason) => {
+          if (link !== this.link || !this.active) return
+          this.link = null
+          if (
+            code === STT_TRY_AGAIN_LATER &&
+            this.sttAttempt < this.d.sttRetries
+          ) {
+            this.sttAttempt++
+            this.sttTimer = setTimeout(
+              () => this.connectStt(),
+              this.d.sttRetryMs,
+            )
+            return
+          }
+          this.d.out.json({
+            type: 'error',
+            message: `stt: connection closed (${code}) ${reason}`.trim(),
+          })
+          this.stop('error')
+        },
       },
-      onClose: (code, reason) => {
-        if (link !== this.link || !this.active) return
-        this.link = null
-        if (
-          code === STT_TRY_AGAIN_LATER &&
-          this.sttAttempt < this.d.sttRetries
-        ) {
-          this.sttAttempt++
-          this.sttTimer = setTimeout(() => this.connectStt(), this.d.sttRetryMs)
-          return
-        }
-        this.d.out.json({
-          type: 'error',
-          message: `stt: connection closed (${code}) ${reason}`.trim(),
-        })
-        this.stop('error')
-      },
-    })
+      // Only a journal shows the words as they come; a call answers on the final.
+      { partials: this.mode === 'journal' },
+    )
     this.link = link
   }
 
@@ -244,12 +251,16 @@ export class CallSession {
         this.sttAttempt = 0
         if (!this.paused) this.setState('listening')
         break
+      case 'partial':
+        if (!this.paused) this.d.out.json({ type: 'partial', text: event.text })
+        break
       case 'speech_end':
         if (!this.paused) this.setState('idle')
         break
       case 'final': {
         const clean = event.text.trim()
         if (clean) this.saveUserLine(clean)
+        this.d.out.json({ type: 'partial', text: '' })
         break
       }
       case 'error':

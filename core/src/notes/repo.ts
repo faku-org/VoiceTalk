@@ -1,5 +1,6 @@
 import type { Database } from 'bun:sqlite'
 import { fromBlob, toBlob } from '../rag/index.ts'
+import { parseVisuals } from './visuals.ts'
 import type {
   Note,
   NoteKind,
@@ -34,6 +35,13 @@ export interface UtteranceRepo {
   /** Replaces the text of a line, keeping what was heard in `original`. Null when the line does not exist. */
   correct(sessionId: string, id: string, text: string): UtteranceRow | null
   mark(sessionId: string, id: string, marked: boolean): UtteranceRow | null
+  /** Adds or removes a marked stretch of words inside a line. Null when the line does not exist. */
+  highlight(
+    sessionId: string,
+    id: string,
+    snippet: string,
+    on: boolean,
+  ): UtteranceRow | null
 }
 
 /** Links between sessions made by hand. Pairs have no direction. */
@@ -153,7 +161,38 @@ interface UtteranceDbRow {
   source: 'stt' | 'agent' | 'capture'
   speaker_name: string | null
   marked: number
+  highlights: string
   original: string | null
+}
+
+function parseHighlights(json: string): string[] {
+  try {
+    const v: unknown = JSON.parse(json)
+    return Array.isArray(v)
+      ? v.filter((s): s is string => typeof s === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+const MAX_HIGHLIGHTS = 20
+
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter(Boolean)
+
+/** True when the snippet's words appear one after another in the text. */
+function containsWords(text: string, snippet: string): boolean {
+  const t = words(text)
+  const s = words(snippet)
+  if (s.length === 0) return false
+  for (let i = 0; i + s.length <= t.length; i++)
+    if (s.every((w, k) => t[i + k] === w)) return true
+  return false
 }
 
 const toUtterance = (r: UtteranceDbRow): UtteranceRow => ({
@@ -167,6 +206,7 @@ const toUtterance = (r: UtteranceDbRow): UtteranceRow => ({
   source: r.source,
   speakerName: r.speaker_name,
   marked: r.marked === 1,
+  highlights: parseHighlights(r.highlights),
   original: r.original,
 })
 
@@ -211,12 +251,42 @@ export class SqliteUtteranceRepo implements UtteranceRepo {
   }
 
   correct(sessionId: string, id: string, text: string): UtteranceRow | null {
-    const res = this.db.run(
-      `UPDATE utterances SET original = COALESCE(original, text), text = ?
+    const before = this.get(sessionId, id)
+    if (!before) return null
+    // A marked stretch that the correction rewrote is gone with it.
+    const kept = (before.highlights ?? []).filter((h) => containsWords(text, h))
+    this.db.run(
+      `UPDATE utterances SET original = COALESCE(original, text), text = ?, highlights = ?
        WHERE session_id = ? AND id = ?`,
-      [text, sessionId, id],
+      [text, JSON.stringify(kept), sessionId, id],
     )
-    return res.changes > 0 ? this.get(sessionId, id) : null
+    return this.get(sessionId, id)
+  }
+
+  highlight(
+    sessionId: string,
+    id: string,
+    snippet: string,
+    on: boolean,
+  ): UtteranceRow | null {
+    const row = this.get(sessionId, id)
+    if (!row) return null
+    const clean = snippet.trim()
+    const current = row.highlights ?? []
+    const rest = current.filter(
+      (h) => words(h).join(' ') !== words(clean).join(' '),
+    )
+    if (
+      on &&
+      (!containsWords(row.text, clean) || rest.length >= MAX_HIGHLIGHTS)
+    )
+      return row
+    const next = on ? [...rest, clean] : rest
+    this.db.run(
+      'UPDATE utterances SET highlights = ? WHERE session_id = ? AND id = ?',
+      [JSON.stringify(next), sessionId, id],
+    )
+    return this.get(sessionId, id)
   }
 
   mark(sessionId: string, id: string, marked: boolean): UtteranceRow | null {
@@ -363,6 +433,7 @@ interface SummaryDbRow {
   summary: string
   open_questions: string
   raised: string
+  visuals: string
 }
 
 const strings = (json: string): string[] =>
@@ -373,14 +444,15 @@ export class SqliteSummaryRepo implements SummaryRepo {
 
   save(s: Summary): void {
     this.db.run(
-      `INSERT INTO summaries (session_id, summary, open_questions, raised) VALUES (?, ?, ?, ?)
+      `INSERT INTO summaries (session_id, summary, open_questions, raised, visuals) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(session_id) DO UPDATE SET summary = excluded.summary,
-         open_questions = excluded.open_questions, raised = excluded.raised`,
+         open_questions = excluded.open_questions, raised = excluded.raised, visuals = excluded.visuals`,
       [
         s.sessionId,
         s.summary,
         JSON.stringify(s.openQuestions),
         JSON.stringify(s.raised),
+        JSON.stringify(s.visuals ?? []),
       ],
     )
   }
@@ -397,6 +469,7 @@ export class SqliteSummaryRepo implements SummaryRepo {
           summary: r.summary,
           openQuestions: strings(r.open_questions),
           raised: strings(r.raised),
+          visuals: parseVisuals(parseJsonList(r.visuals)),
         }
       : null
   }

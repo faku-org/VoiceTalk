@@ -27,7 +27,13 @@ const ACTION =
 function linesOf(view: CallView): ReviewLine[] {
   return view.transcript
     .filter((e) => e.speaker === 'user')
-    .map((e) => ({ id: e.id, text: e.text, marked: false, original: null }))
+    .map((e) => ({
+      id: e.id,
+      text: e.text,
+      marked: false,
+      highlights: [],
+      original: null,
+    }))
 }
 
 /** Pausar / Reanudar and Terminar, side by side, right above the input bar. */
@@ -164,7 +170,7 @@ function Recap({
     }
   }, [sessionId])
 
-  const marked = lines.filter((l) => l.marked).length
+  const marked = lines.filter((l) => l.marked || l.highlights.length > 0).length
   return (
     <section
       aria-labelledby="recap-title"
@@ -174,8 +180,8 @@ function Recap({
         Revisión
       </h3>
       <p className="text-meta text-muted">
-        Toca una palabra para corregirla. Marca con el marcador las líneas que
-        quieras encontrar después.
+        Toca una palabra, o selecciona varias, para corregirlas o marcarlas. El
+        marcador de la derecha marca la línea entera.
         {marked > 0 ? ` Marcadas: ${marked}.` : ''}
       </p>
       {summary ? (
@@ -309,8 +315,12 @@ export function JournalSession({
               : 'Habla cuando quieras. Lo que digas aparece aquí; nadie responde.'
             : 'No se dijo nada en este diario.'
         }
+        partial={open && !paused ? view.partial : ''}
         onCorrect={correct}
         onMark={(line) => void edits.toggleMark(line)}
+        onHighlight={(line, snippet, on) =>
+          void edits.highlight(line, snippet, on)
+        }
       />
       {edits.error && (
         <p role="alert" className="text-meta text-danger">

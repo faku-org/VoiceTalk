@@ -6,7 +6,7 @@ export interface Group {
   rows: JournalRow[]
 }
 
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFKD')
     .replace(/\p{M}+/gu, '')

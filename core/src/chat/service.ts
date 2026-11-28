@@ -4,6 +4,7 @@ import {
   type ChatMessage,
   type ChatProvider,
 } from '../llm/index.ts'
+import { resolveAttachments, type Attachment } from './attachments.ts'
 import type { NoteSearch } from '../notes/search.ts'
 import type { SessionRepo } from '../notes/repo.ts'
 import type { Session, UtteranceRow } from '../notes/types.ts'
@@ -82,6 +83,7 @@ export interface SendInput {
   text: string
   replyTo?: { kind: TargetKind; id: string } | null
   quote?: string | null
+  attachments?: Attachment[]
 }
 
 export type ChatEvent =
@@ -300,6 +302,24 @@ export class ChatService {
     }
   }
 
+  /** One conversation as `quién: texto` lines, for an attachment. */
+  private sessionText(id: string): { title: string; text: string } | null {
+    const session = this.d.sessions.get(id)
+    if (!session) return null
+    const lines = this.d.transcripts.forSession(id, null).map((u) => {
+      const who = speakerName({
+        speaker: u.speaker,
+        label: u.label,
+        speakerName: u.speakerName,
+      })
+      return `${who}: ${oneLine(u.text)}`
+    })
+    return {
+      title: session.title?.trim() || 'Conversación',
+      text: lines.join('\n'),
+    }
+  }
+
   // ---- send ----
 
   /** Validates, stores the user message and returns the turn. Throws ChatError when it cannot start. */
@@ -347,10 +367,13 @@ export class ChatService {
       }
       this.d.messages.add(user)
       this.d.threads.touch(threadId, user.createdAt)
+      const attached = resolveAttachments(input.attachments ?? [], text, {
+        session: (id) => this.sessionText(id),
+      })
       const item = this.messageItem(user)
       return {
         user: item,
-        run: (signal) => this.run(thread, history, item, signal),
+        run: (signal) => this.run(thread, history, item, signal, attached),
         // For a caller that will not run the turn: the thread must not stay locked.
         release: () => this.busy.delete(threadId),
       }
@@ -401,6 +424,7 @@ export class ChatService {
     history: TimelineItem[],
     user: TimelineMessage,
     signal: AbortSignal | undefined,
+    attached: string[] = [],
   ): AsyncGenerator<ChatEvent, void> {
     const reply: ChatMessageRow = {
       id: this.newId(),
@@ -428,6 +452,7 @@ export class ChatService {
           text: user.text,
           replyTo: user.replyTo,
           quote: user.quote,
+          attached,
         },
         recall: await this.recall(user.text),
       })

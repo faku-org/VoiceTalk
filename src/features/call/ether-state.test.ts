@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  CLICK_REACTIONS,
+  clickReaction,
   etherLabel,
   etherStateFor,
+  gazeToward,
   reactionFor,
   routeLevels,
   shapeLevel,
@@ -172,5 +175,39 @@ describe('reactionFor', () => {
         { phase: 'idle', state: 'idle' },
       ),
     ).toBeNull()
+  })
+})
+
+describe('gazeToward', () => {
+  const centre = { x: 500, y: 400 }
+  test('straight ahead on her', () => {
+    expect(gazeToward(centre, centre)).toEqual({ x: 0, y: -0 })
+  })
+  test('right and up of her looks right and up', () => {
+    const g = gazeToward({ x: 700, y: 300 }, centre)
+    expect(g.x).toBeGreaterThan(0)
+    expect(g.y).toBeGreaterThan(0)
+  })
+  test('left and down looks left and down', () => {
+    const g = gazeToward({ x: 300, y: 500 }, centre)
+    expect(g.x).toBeLessThan(0)
+    expect(g.y).toBeLessThan(0)
+  })
+  test('far away clamps to the edge', () => {
+    expect(gazeToward({ x: 9000, y: -9000 }, centre)).toEqual({ x: 1, y: 1 })
+  })
+})
+
+describe('clickReaction', () => {
+  test('never repeats the last one, for any roll', () => {
+    for (const last of CLICK_REACTIONS)
+      for (const roll of [0, 0.3, 0.7, 0.999, 1])
+        expect(clickReaction(last, roll)).not.toBe(last)
+  })
+  test('first click can be any of them', () => {
+    const seen = new Set(
+      [0, 0.25, 0.5, 0.75, 0.99].map((r) => clickReaction(null, r)),
+    )
+    expect(seen.size).toBe(CLICK_REACTIONS.length)
   })
 })

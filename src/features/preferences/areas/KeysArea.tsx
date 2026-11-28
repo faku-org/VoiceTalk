@@ -20,6 +20,8 @@ import type {
   BrainProvider,
   TtsProvider,
 } from '@/app/prefsTypes'
+import { BrandLogo } from '@/app/BrandLogo'
+import { brandOf } from '@/app/brandMarks'
 import { pickFile } from '../filePicker'
 
 const KEYS_QUERY = `{ apiKeys { id env source restart } }`
@@ -131,7 +133,10 @@ function KeyCard({
     <li className="space-y-3 rounded-card border border-border bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
-          <h4 className="font-sans text-body-lg font-medium">{info.label}</h4>
+          <h4 className="flex items-center gap-2 font-sans text-body-lg font-medium">
+            {brandOf(row.id) && <BrandLogo brand={brandOf(row.id)!} />}
+            {info.label}
+          </h4>
           <p className="text-meta text-muted">
             {info.uses} · <span className="font-mono">{row.env}</span>
           </p>

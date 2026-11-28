@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
+import { BrandLogo } from '@/app/BrandLogo'
 import { Field, Switch, inputClass } from '@/app/ui'
 import { gql } from '@/app/coreClient'
 import type { AgentProvider, AgentStatus } from '@/app/prefsTypes'
@@ -178,16 +179,19 @@ export function AgentField({
             : 'Un servidor local en esta PC. Nada sale de ella; se configura con bun run agent:profile --provider local.'
         }
       >
-        <select
-          id="agent-provider"
-          className={inputClass}
-          value={draft.provider}
-          onChange={(e) => changeProvider(e.target.value as AgentProvider)}
-          aria-describedby="agent-provider-hint"
-        >
-          <option value="openrouter">OpenRouter</option>
-          <option value="local">Local</option>
-        </select>
+        <div className="flex items-center gap-2">
+          {openrouter && <BrandLogo brand="openrouter" className="size-5" />}
+          <select
+            id="agent-provider"
+            className={inputClass}
+            value={draft.provider}
+            onChange={(e) => changeProvider(e.target.value as AgentProvider)}
+            aria-describedby="agent-provider-hint"
+          >
+            <option value="openrouter">OpenRouter</option>
+            <option value="local">Local</option>
+          </select>
+        </div>
       </Field>
 
       <p className={`text-meta ${openrouter ? 'text-review' : 'text-muted'}`}>
@@ -206,27 +210,32 @@ export function AgentField({
               : (preset?.hint ?? '')
           }
         >
-          <select
-            id="agent-model-select"
-            className={inputClass}
-            value={custom ? CUSTOM : draft.model}
-            onChange={(e) => {
-              if (e.target.value === CUSTOM) {
-                setCustomChosen(true)
-                return
-              }
-              setCustomChosen(false)
-              onChange({ model: e.target.value })
-            }}
-            aria-describedby="agent-model-select-hint"
-          >
-            {OPENROUTER_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-            <option value={CUSTOM}>Otro modelo…</option>
-          </select>
+          <div className="flex items-center gap-2">
+            {draft.model.startsWith('deepseek/') && !custom && (
+              <BrandLogo brand="deepseek" className="size-5" />
+            )}
+            <select
+              id="agent-model-select"
+              className={inputClass}
+              value={custom ? CUSTOM : draft.model}
+              onChange={(e) => {
+                if (e.target.value === CUSTOM) {
+                  setCustomChosen(true)
+                  return
+                }
+                setCustomChosen(false)
+                onChange({ model: e.target.value })
+              }}
+              aria-describedby="agent-model-select-hint"
+            >
+              {OPENROUTER_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+              <option value={CUSTOM}>Otro modelo…</option>
+            </select>
+          </div>
         </Field>
       )}
 

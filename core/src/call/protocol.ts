@@ -48,6 +48,8 @@ export type ServerEvent =
   | { type: 'level'; rms: number }
   // Upsert by entry.id: the agent entry grows while tokens stream, final=true closes it.
   | { type: 'transcript'; entry: TranscriptEntry; final: boolean }
+  // Journal: the words heard so far in the sentence being spoken ('' when it ends). Not saved; the final is.
+  | { type: 'partial'; text: string }
   | { type: 'stop_playback' }
   | { type: 'latency'; turn: number; latency: TurnLatency }
   | { type: 'error'; message: string }

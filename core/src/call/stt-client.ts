@@ -2,6 +2,8 @@
 
 export type SttEvent =
   | { type: 'speech_start'; t: number }
+  // The speech so far while the person is still talking; the next `final` replaces it.
+  | { type: 'partial'; text: string }
   | { type: 'speech_end'; t: number }
   | {
       type: 'final'
@@ -24,15 +26,21 @@ export interface SttLink {
   close(): void
 }
 
-export type SttConnector = (handlers: SttHandlers) => SttLink
+export interface SttOptions {
+  // Ask for `partial` events (the speech so far). Costs extra transcription, so only a journal asks.
+  partials?: boolean
+}
+
+export type SttConnector = (handlers: SttHandlers, opts?: SttOptions) => SttLink
 
 // voice answers 1013 when the engine is still loading or another client holds the socket.
 export const STT_TRY_AGAIN_LATER = 1013
 const MAX_PENDING_FRAMES = 64
 
 export function createVoiceConnector(voicePort: number): SttConnector {
-  return (handlers) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${voicePort}/stt`)
+  return (handlers, opts) => {
+    const query = opts?.partials ? '?partials=1' : ''
+    const ws = new WebSocket(`ws://127.0.0.1:${voicePort}/stt${query}`)
     ws.binaryType = 'arraybuffer'
     let open = false
     let pending: Uint8Array[] = []
@@ -83,6 +91,10 @@ export function parseSttEvent(raw: string): SttEvent | null {
     case 'speech_end':
       return typeof e.t === 'number'
         ? ({ type: e.type, t: e.t } as SttEvent)
+        : null
+    case 'partial':
+      return typeof e.text === 'string'
+        ? { type: 'partial', text: e.text }
         : null
     case 'final':
       return typeof e.text === 'string'

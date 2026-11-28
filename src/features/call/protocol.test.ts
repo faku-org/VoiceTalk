@@ -84,6 +84,15 @@ describe('parseServerEvent', () => {
       type: 'level',
       rms: 0.2,
     })
+    expect(parseServerEvent('{"type":"partial","text":"hoy salí"}')).toEqual({
+      type: 'partial',
+      text: 'hoy salí',
+    })
+    expect(parseServerEvent('{"type":"partial","text":""}')).toEqual({
+      type: 'partial',
+      text: '',
+    })
+    expect(parseServerEvent('{"type":"partial"}')).toBeNull()
     expect(parseServerEvent('{"type":"stop_playback"}')).toEqual({
       type: 'stop_playback',
     })

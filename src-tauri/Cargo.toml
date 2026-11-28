@@ -1,6 +1,6 @@
 [package]
 name = "voicetalk"
-version = "0.22.0"
+version = "0.23.0"
 description = "VoiceTalk desktop shell (Tauri v2): supervises core (Bun) and voice (Python) sidecars"
 authors = ["Faku"]
 edition = "2021"
@@ -36,4 +36,10 @@ windows = { version = "0.62", features = [
   # Call detection (ADR 0016): who holds the microphone (registry) and which windows are open.
   "Win32_System_Registry",
   "Win32_UI_WindowsAndMessaging",
+  # App icons for the capture list: exe path of a pid, shell icon, bitmap pixels.
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_Storage_FileSystem",
+  "Win32_Graphics_Gdi",
 ] }
+png = { version = "0.18", default-features = false }

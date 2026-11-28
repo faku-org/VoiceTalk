@@ -1,11 +1,12 @@
 // SSE endpoint for chat turns (ADR 0015). Plain HTTP is allowed for SSE streams (ARCHITECTURE: LLM streams);
 // everything else in the chat tab is GraphQL.
 //
-// POST /chat/send  { threadId, text, replyTo?: {kind,id}, quote? }
+// POST /chat/send  { threadId, text, replyTo?: {kind,id}, quote?, attachments?: [{kind:'session',id}|{kind:'path',path}] }
 // Events: user, delta, action, done, error. Closing the connection stops generation; the partial text is kept.
 
 import { isAllowedOrigin } from '../call/ws.ts'
 import type { Services } from '../services.ts'
+import { parseAttachments } from './attachments.ts'
 import { ChatError, type ChatErrorCode, type SendInput } from './service.ts'
 
 const STATUS: Record<ChatErrorCode, number> = {
@@ -49,7 +50,12 @@ function parseBody(
     replyTo = { kind: r.kind, id: r.id }
   }
   const quote = typeof b.quote === 'string' ? b.quote : null
-  return { threadId: b.threadId, input: { text: b.text, replyTo, quote } }
+  const attachments = parseAttachments(b.attachments)
+  if (!attachments) return null
+  return {
+    threadId: b.threadId,
+    input: { text: b.text, replyTo, quote, attachments },
+  }
 }
 
 export function handleChatPreflight(request: Request): Response {

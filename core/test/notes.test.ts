@@ -241,6 +241,7 @@ describe('summary contract', () => {
       summary: 'Algo.',
       openQuestions: [],
       raised: [],
+      visuals: [],
     })
     expect(parseSummary('{"open_questions":[]}')).toBeNull()
     expect(parseSummary('nada')).toBeNull()
@@ -277,6 +278,7 @@ describe('recorder: persistence from call events', () => {
       summary: 'El usuario habló de su hermana Ana y de un viaje.',
       openQuestions: ['Elegir fecha para el viaje.'],
       raised: ['Hermana Ana', 'Viaje a la montaña'],
+      visuals: [],
     })
     const [external] = notes.notes.listExternal(call.id)
     expect(external?.speakers).toEqual(['user', 'agent'])
@@ -653,6 +655,7 @@ describe('GraphQL sessions', () => {
     summary: 'Resumen.',
     openQuestions: ['Pendiente.'],
     raised: ['Tema.'],
+    visuals: [],
   })
   services.notes.notes.add({
     sessionId: 's1',

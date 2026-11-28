@@ -1,18 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import {
-  Bot,
   Cloud,
   Cpu,
   CircleCheck,
   CircleX,
   HardDrive,
   Plug,
-  Rocket,
-  Server,
-  Sparkles,
   Zap,
   type LucideIcon,
 } from 'lucide-react'
+import { BrandLogo } from '@/app/BrandLogo'
+import { brandOf } from '@/app/brandMarks'
 import { Field, SectionTitle, SubTabs, inputClass } from '@/app/ui'
 import { useLoadedPrefs } from '@/app/prefsContext'
 import {
@@ -43,16 +41,14 @@ import {
   validateVoiceId,
 } from '../validation'
 import { AgentField, type AgentDraft } from './AgentField'
+import { BrainTest } from './BrainTest'
 import { VoiceField } from './VoiceField'
 import { VocabularyField } from './VocabularyField'
 import { fromDraft, toDraft, validateVocabulary } from './vocabularyDraft'
 
-const PROVIDER_ICONS: Record<BrainProvider, LucideIcon> = {
+// Providers of another brand show that brand's own mark; ours (local, custom) keep a generic icon.
+const PROVIDER_ICONS: Partial<Record<BrainProvider, LucideIcon>> = {
   local: HardDrive,
-  ollama: Server,
-  claude: Sparkles,
-  openai: Bot,
-  xai: Rocket,
   custom: Plug,
 }
 
@@ -230,6 +226,7 @@ export function AssistantArea() {
             {PROVIDERS.map((option) => {
               const active = provider === option.id
               const Icon = PROVIDER_ICONS[option.id]
+              const brand = brandOf(option.id)
               const hasKey = option.keyField ? keyReady(option.keyField) : null
               return (
                 <label key={option.id} className={choiceClass(active)}>
@@ -247,7 +244,13 @@ export function AssistantArea() {
                       }}
                       className="accent-(--accent)"
                     />
-                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    {brand ? (
+                      <BrandLogo brand={brand} />
+                    ) : (
+                      Icon && (
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      )
+                    )}
                     {option.label}
                   </span>
                   <span className="text-meta text-muted">{option.hint}</span>
@@ -430,6 +433,7 @@ export function AssistantArea() {
         <Field
           label="Instrucciones propias"
           htmlFor="brain-system-prompt"
+          wide
           hint="Se suman al estilo en cada respuesta. Por ejemplo: cómo quieres que te trate."
           error={promptError}
         >
@@ -453,6 +457,28 @@ export function AssistantArea() {
             {systemPrompt.length} / {SYSTEM_PROMPT_MAX}
           </p>
         </Field>
+
+        <BrainTest
+          llmUrl={llmUrl.trim()}
+          brain={{
+            provider,
+            model: model.trim(),
+            baseUrl: info.endpoint === 'none' ? '' : baseUrl.trim(),
+            effort,
+            style,
+            systemPrompt,
+          }}
+          disabled={
+            urlError !== null ||
+            baseUrlError !== null ||
+            modelError !== null ||
+            promptError !== null
+          }
+          onPickStyle={(next) => {
+            setStyle(next)
+            dirty()
+          }}
+        />
 
         {provider === 'local' && (
           <Field

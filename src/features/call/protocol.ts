@@ -46,6 +46,8 @@ export type ServerEvent =
   | { type: 'state'; state: CallState }
   | { type: 'level'; rms: number }
   | { type: 'transcript'; entry: TranscriptEntry; final: boolean }
+  /** Journal: the words heard so far in the sentence being spoken; '' once it is saved. */
+  | { type: 'partial'; text: string }
   | { type: 'stop_playback' }
   | { type: 'latency'; turn: number; latency: TurnLatency }
   | { type: 'error'; message: string }
@@ -157,6 +159,10 @@ export function parseServerEvent(raw: string): ServerEvent | null {
         ? { type: 'transcript', entry, final: data.final }
         : null
     }
+    case 'partial':
+      return typeof data.text === 'string'
+        ? { type: 'partial', text: data.text }
+        : null
     case 'stop_playback':
       return { type: 'stop_playback' }
     case 'latency': {

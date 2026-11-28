@@ -129,3 +129,47 @@ export function reactionFor(
     return 'nod'
   return null
 }
+
+/** Playful one-shots for a click on Ether: calm ones only, never a state change. */
+export const CLICK_REACTIONS = [
+  'wink',
+  'hop',
+  'laugh',
+  'spin',
+  'surprise',
+] as const
+export type ClickReaction = (typeof CLICK_REACTIONS)[number]
+
+/** Next click reaction: random, never the same twice in a row. `roll` is a 0 … 1 random number. */
+export function clickReaction(
+  last: ClickReaction | null,
+  roll: number,
+): ClickReaction {
+  const pool = CLICK_REACTIONS.filter((r) => r !== last)
+  const index = Math.min(pool.length - 1, Math.floor(roll * pool.length))
+  return pool[index]!
+}
+
+/** How far away (px) the cursor still pulls her eyes all the way to the side. */
+export const GAZE_REACH_PX = 360
+/** The eyes go back to the front after the cursor rests this long. */
+export const GAZE_IDLE_MS = 3500
+
+export interface Gaze {
+  x: number
+  y: number
+}
+
+/**
+ * Where her eyes point for a cursor at `pointer`, with her body centred on `centre` (both in px, screen
+ * coordinates). x: -1 left … 1 right, y: -1 down … 1 up, as the rig expects. Eases toward the edge, never past it.
+ */
+export function gazeToward(
+  pointer: { x: number; y: number },
+  centre: { x: number; y: number },
+  reach = GAZE_REACH_PX,
+): Gaze {
+  const ease = (v: number) =>
+    Math.sign(v) * Math.min(1, Math.abs(v) / reach) ** 0.8
+  return { x: ease(pointer.x - centre.x), y: -ease(pointer.y - centre.y) }
+}
