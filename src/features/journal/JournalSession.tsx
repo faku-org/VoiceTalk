@@ -8,6 +8,7 @@ import {
   Square,
 } from 'lucide-react'
 import { usePrefs } from '@/app/prefsContext'
+import { SessionStatus, actionClass, focusRing } from '@/app/ui'
 import { fetchSession } from '@/features/sessions/api'
 import { useLocalStore } from '@/lib/localStore'
 import { bindingsStore, comboLabel } from '@/lib/shortcuts'
@@ -17,11 +18,6 @@ import type { Remember } from './EditableLine'
 import { addVocabulary } from './text'
 import { TranscriptCard } from './TranscriptCard'
 import { useLineEdits } from './useLineEdits'
-
-const focusRing =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-const ACTION =
-  'inline-flex h-row-touch items-center justify-center gap-2 rounded-control px-5 text-body-lg font-medium'
 
 /** The journal as the call screen shows it: lines the user said (the journal has no other speaker). */
 function linesOf(view: CallView): ReviewLine[] {
@@ -59,7 +55,7 @@ function Actions({
         onClick={paused ? onResume : onPause}
         disabled={!ready}
         title={`${paused ? 'Reanudar' : 'Pausar'} (${comboLabel(bindings['call.pause'])})`}
-        className={`${ACTION} border border-border bg-surface text-text hover:bg-surface-2 disabled:opacity-50 ${focusRing}`}
+        className={`${actionClass} border border-border bg-surface text-text hover:bg-surface-2`}
       >
         <Icon className="size-4" aria-hidden="true" />
         {paused ? 'Reanudar' : 'Pausar'}
@@ -68,7 +64,7 @@ function Actions({
         type="button"
         onClick={onStop}
         title={`Terminar diario (${comboLabel(bindings['call.toggle'])})`}
-        className={`${ACTION} bg-danger text-on-danger ${focusRing}`}
+        className={`${actionClass} bg-danger text-on-danger`}
       >
         <Square className="size-4" aria-hidden="true" />
         Terminar diario
@@ -96,7 +92,7 @@ function InputBar({
         e.preventDefault()
         submit()
       }}
-      className="flex w-full items-end gap-2 rounded-3xl border border-border bg-surface p-2"
+      className="flex w-full items-end gap-2 rounded-card border border-border bg-surface p-2"
     >
       <label htmlFor="journal-input" className="sr-only">
         Escribe una línea para tu diario
@@ -176,7 +172,7 @@ function Recap({
   return (
     <section
       aria-labelledby="recap-title"
-      className="w-full space-y-3 rounded-3xl border border-border bg-surface p-5"
+      className="w-full space-y-3 rounded-card border border-border bg-surface p-5"
     >
       <h3 id="recap-title" className="text-body-lg font-semibold">
         Revisión
@@ -213,7 +209,7 @@ function Recap({
         <button
           type="button"
           onClick={onDone}
-          className={`${ACTION} bg-accent text-on-accent ${focusRing}`}
+          className={`${actionClass} bg-accent text-on-accent`}
         >
           <Check className="size-4" aria-hidden="true" />
           Listo
@@ -290,18 +286,11 @@ export function JournalSession({
       </h2>
       <div className="flex flex-col items-center gap-2 text-center">
         {orb}
-        <p
-          role="status"
-          className="flex items-center gap-2 text-body-lg font-medium"
-        >
-          <NotebookPen className="size-4 text-muted" aria-hidden="true" />
-          {open ? word : 'Diario guardado'}
-          {open && clock && (
-            <span className="tabular-nums text-muted" aria-label="Duración">
-              {clock}
-            </span>
-          )}
-        </p>
+        <SessionStatus
+          icon={NotebookPen}
+          word={open ? word : 'Diario guardado'}
+          clock={open ? clock : null}
+        />
         {notices}
       </div>
 

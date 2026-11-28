@@ -19,8 +19,8 @@ export function CallConversation({
       logClassName="max-h-[50dvh]"
       emptyText={
         inCall
-          ? 'Hablá cuando quieras o escribile a Ether. La transcripción aparece acá.'
-          : 'Iniciá una llamada para conversar por voz, o escribile a Ether. El audio se procesa en este equipo; la voz de Ether se genera en la nube.'
+          ? 'Habla cuando quieras o escríbele a Ether. La transcripción aparece aquí.'
+          : 'Inicia una llamada para conversar por voz, o escríbele a Ether. El audio se procesa en este equipo; la voz de Ether se genera en la nube.'
       }
     />
   )
