@@ -363,7 +363,7 @@ export function AssistantArea() {
         </Field>
 
         <fieldset className="space-y-2">
-          <legend className="text-body-lg font-medium">
+          <legend className="label-inset text-body-lg font-medium">
             Esfuerzo de pensamiento
           </legend>
           <Segmented

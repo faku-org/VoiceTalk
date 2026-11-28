@@ -143,7 +143,7 @@ export function AgentField({
 
   return (
     <fieldset className="space-y-4">
-      <legend className="text-body-lg font-medium">Agente</legend>
+      <legend className="label-inset text-body-lg font-medium">Agente</legend>
       <p className="text-meta text-muted">
         Ether usa Hermes en esta PC para abrir apps, leer archivos y ejecutar
         comandos. Siempre te pide permiso antes de escribir, borrar, ejecutar o

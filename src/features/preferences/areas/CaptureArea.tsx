@@ -125,7 +125,7 @@ export function CaptureArea() {
 
       {detect && (
         <fieldset className="space-y-3 rounded-panel border border-border p-4">
-          <legend className="px-1 text-body-lg font-medium">
+          <legend className="label-inset text-body-lg font-medium">
             Qué hacer en cada plataforma
           </legend>
           {PLATFORMS.filter((p) => p.key !== 'other').map((p) => (

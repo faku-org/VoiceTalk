@@ -53,7 +53,10 @@ export function Field({
 }) {
   return (
     <div className={`space-y-1.5 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
-      <label htmlFor={htmlFor} className="block text-body-lg font-medium">
+      <label
+        htmlFor={htmlFor}
+        className="label-inset block text-body-lg font-medium"
+      >
         {label}
       </label>
       {children}

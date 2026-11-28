@@ -28,6 +28,12 @@ Browser checks ran the web UI (Vite) against a live core with a stubbed Tauri br
 - [~] 12. API key validation (`validateApiKey`): invalid verified live against Anthropic (`shots/after-key-invalid.jpg`), all verdicts and no-leak covered by `key-validate.test.ts` with mocked fetch. A real valid key was not tried.
 - [x] 13. Autosave (900 ms debounce, only while valid, flush on leave, "Guardado", error state, Save button kept). `shots/after-autosave-saved.jpg`, `shots/after-autosave-invalid-not-saved.jpg`; `autosave.test.ts`
 
+## 5. Follow-ups (feedback after review)
+
+- [x] 14. Labels above fields/cards that were still flush left (shared `Field`, Agente, Reconocimiento, Captura, Vocabulario, Discord) now use `label-inset`.
+- [~] 15. Ether's canvas clipped the ring on big reactions: the canvas is now 2.6 body radii per side (was 1.6) and overflows its layout slot, centred. Ring seen whole at rest; the clipping reactions themselves were not replayed.
+- [x] 16. Hold and drag Ether anywhere on screen except the sidebar/title bar; she stays where dropped, a plain click still pokes her. `shots/after-ether-dragged.jpg`
+
 ## Not verified
 
 - Light theme and reduced-motion appearance of the new controls.

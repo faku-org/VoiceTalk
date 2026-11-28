@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   EtherStage,
   createEther,
@@ -22,8 +27,13 @@ import {
 } from './ether-state'
 import type { CallLevels, CallPhase } from './use-call'
 
-// The body is `size` px wide; the ring and its sway need room around it.
+// The body is `size` px wide. The ring reaches ~2.5 body radii (radius up to 1.9 + pulse, voice and joy + sway),
+// so the canvas is 2.6 radii wide per side; a smaller one cut the ring off during the big reactions.
+const CANVAS_PER_BODY = 2.6
+// Footprint in the layout, as a share of the body: the canvas overflows it, centred, and never takes space.
 const STAGE_PER_BODY = 1.6
+// Pointer travel before a press becomes a drag (a plain click still pokes her).
+const DRAG_SLOP = 6
 // Listening keeps this much of the bands even in silence.
 const LISTEN_FLOOR = 0.25
 
@@ -133,22 +143,105 @@ export function EtherOrb({
   }
 
   const size = Math.round(stage / STAGE_PER_BODY)
+  const canvas = Math.round(size * CANVAS_PER_BODY)
+
+  // Hold and drag her anywhere on the screen except over the sidebar and the title bar. She stays where dropped.
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [dragging, setDragging] = useState(false)
+  const slot = useRef<HTMLDivElement>(null)
+  const press = useRef<{
+    x: number
+    y: number
+    from: { x: number; y: number }
+    moved: boolean
+  } | null>(null)
+  const dragged = useRef(false)
+
+  const clampOffset = (want: { x: number; y: number }) => {
+    const box = slot.current?.getBoundingClientRect()
+    if (!box) return want
+    const nav = document.querySelector('nav')?.getBoundingClientRect()
+    const home = { left: box.left - offset.x, top: box.top - offset.y }
+    const min = {
+      x: (nav?.right ?? 0) - home.left,
+      y: (nav?.top ?? 0) - home.top,
+    }
+    const max = {
+      x: window.innerWidth - box.width - home.left,
+      y: window.innerHeight - box.height - home.top,
+    }
+    return {
+      x: Math.min(Math.max(want.x, min.x), Math.max(min.x, max.x)),
+      y: Math.min(Math.max(want.y, min.y), Math.max(min.y, max.y)),
+    }
+  }
+
+  const onDown = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    press.current = { x: e.clientX, y: e.clientY, from: offset, moved: false }
+    dragged.current = false
+  }
+  const onMove = (e: ReactPointerEvent) => {
+    const p = press.current
+    if (!p) return
+    const dx = e.clientX - p.x
+    const dy = e.clientY - p.y
+    if (!p.moved && Math.hypot(dx, dy) < DRAG_SLOP) return
+    if (!p.moved) {
+      p.moved = true
+      dragged.current = true
+      setDragging(true)
+    }
+    setOffset(clampOffset({ x: p.from.x + dx, y: p.from.y + dy }))
+  }
+  const onUp = () => {
+    press.current = null
+    setDragging(false)
+  }
+
+  // A resize or a collapsing sidebar can leave her out of bounds: pull her back in.
+  useEffect(() => {
+    const back = () => setOffset((o) => clampOffset(o))
+    window.addEventListener('resize', back)
+    return () => window.removeEventListener('resize', back)
+  })
+
   return (
-    <button
-      ref={host}
-      type="button"
-      onClick={poke}
-      title="Tocar a Ether"
-      className="shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    <div
+      ref={slot}
+      className={`relative shrink-0 ${dragging ? 'z-40' : ''}`}
+      style={{
+        width: stage,
+        height: stage,
+        transform: `translate(${offset.x}px, ${offset.y}px)`,
+      }}
     >
-      <EtherStage
-        ether={ether}
-        width={stage}
-        height={stage}
-        size={size}
-        onFrame={feed}
-        label={etherLabel(word)}
-      />
-    </button>
+      <button
+        ref={host}
+        type="button"
+        onClick={() => {
+          if (dragged.current) dragged.current = false
+          else poke()
+        }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        title="Tocar a Ether, o mantené apretado para moverla"
+        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+          dragging ? 'cursor-grabbing' : 'cursor-pointer'
+        }`}
+      >
+        <EtherStage
+          ether={ether}
+          width={canvas}
+          height={canvas}
+          size={size}
+          onFrame={feed}
+          label={etherLabel(word)}
+        />
+      </button>
+    </div>
   )
 }

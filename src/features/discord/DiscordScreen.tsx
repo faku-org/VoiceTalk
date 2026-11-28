@@ -89,7 +89,10 @@ function Picker({
   return (
     <div className="flex max-w-md flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="discord-guild" className="text-body font-medium">
+        <label
+          htmlFor="discord-guild"
+          className="label-inset text-body font-medium"
+        >
           Servidor
         </label>
         <Select
@@ -101,7 +104,10 @@ function Picker({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="discord-channel" className="text-body font-medium">
+        <label
+          htmlFor="discord-channel"
+          className="label-inset text-body font-medium"
+        >
           Canal de voz
         </label>
         <Select

@@ -14,7 +14,9 @@ export function VocabularyField({ rows, error, onChange }: Props) {
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-body-lg font-medium">Vocabulario</legend>
+      <legend className="label-inset text-body-lg font-medium">
+        Vocabulario
+      </legend>
       <p className="text-meta text-muted">
         Nombres y términos que el reconocimiento debe escribir bien. Opcional:
         cómo suele entenderlos mal (separado por comas). Aunque no pongas
