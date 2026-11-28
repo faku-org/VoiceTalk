@@ -45,12 +45,12 @@ const looksLikePath = (s: string): boolean =>
 
 /** Every `<path>` in the text that looks like a file system path. */
 export function pathsIn(text: string): string[] {
-  const found: string[] = []
+  const found = new Set<string>()
   for (const m of text.matchAll(/<([^<>\r\n]{2,1024})>/g)) {
     const p = m[1]!.trim()
-    if (looksLikePath(p) && !found.includes(p)) found.push(p)
+    if (looksLikePath(p)) found.add(p)
   }
-  return found.slice(0, MAX_ATTACHMENTS)
+  return [...found].slice(0, MAX_ATTACHMENTS)
 }
 
 /** `~` is the home folder. */

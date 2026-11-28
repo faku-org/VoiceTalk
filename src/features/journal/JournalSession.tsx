@@ -147,6 +147,7 @@ function Recap({
     if (!sessionId) return
     let live = true
     let tries = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
     const poll = async () => {
       tries++
       try {
@@ -162,11 +163,12 @@ function Recap({
       }
       if (!live) return
       if (tries >= 15) setWaiting(false)
-      else setTimeout(poll, 2500)
+      else timer = setTimeout(poll, 2500)
     }
     void poll()
     return () => {
       live = false
+      clearTimeout(timer)
     }
   }, [sessionId])
 

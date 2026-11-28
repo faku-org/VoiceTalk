@@ -21,10 +21,10 @@ const GROUPINGS: ReadonlyArray<{ id: Grouping; label: string }> = [
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
+const TIME = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
+
 function time(ms: number): string {
-  return new Intl.DateTimeFormat('es', { timeStyle: 'short' }).format(
-    new Date(ms),
-  )
+  return TIME.format(new Date(ms))
 }
 
 function Row({

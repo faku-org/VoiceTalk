@@ -107,9 +107,9 @@ export function pieShares(points: ReadonlyArray<ChartPoint>): number[] {
 }
 
 /** Compact number for a label: 1.200, 3,5 k is not needed here, just trim trailing zeros. */
+const NUMBER = new Intl.NumberFormat('es', { maximumFractionDigits: 2 })
+
 export function formatValue(value: number, unit: string): string {
-  const n = new Intl.NumberFormat('es', { maximumFractionDigits: 2 }).format(
-    value,
-  )
+  const n = NUMBER.format(value)
   return unit ? `${n} ${unit}` : n
 }

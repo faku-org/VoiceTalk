@@ -144,8 +144,9 @@ export async function summarize(
   }
 }
 
-export const formatDate = (ms: number): string =>
-  new Intl.DateTimeFormat('es', { dateStyle: 'long' }).format(new Date(ms))
+const LONG_DATE = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
+
+export const formatDate = (ms: number): string => LONG_DATE.format(new Date(ms))
 
 const WHO: Record<SpeakerId, string> = {
   user: 'usuario',
