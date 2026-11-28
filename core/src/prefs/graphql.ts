@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql'
 import { getAgentService, type AgentStatus } from '../agent/service.ts'
+import { listProfiles, type ProfileList } from '../agent/profile.ts'
 import {
   probeBrain,
   type ProbeOptions,
@@ -110,6 +111,15 @@ export function registerPrefs(builder: AnyBuilder): void {
         enabled: t.exposeBoolean('enabled'),
         hasKey: t.exposeBoolean('hasKey'),
         online: t.exposeBoolean('online'),
+        reason: t.exposeString('reason', { nullable: true }),
+      }),
+    })
+  const AgentProfilesRef = builder
+    .objectRef<ProfileList>('AgentProfiles')
+    .implement({
+      fields: (t) => ({
+        names: t.exposeStringList('names'),
+        available: t.exposeBoolean('available'),
         reason: t.exposeString('reason', { nullable: true }),
       }),
     })
@@ -441,6 +451,10 @@ export function registerPrefs(builder: AnyBuilder): void {
     agentStatus: t.field({
       type: AgentStatusRef,
       resolve: () => getAgentService().status(),
+    }),
+    agentProfiles: t.field({
+      type: AgentProfilesRef,
+      resolve: () => listProfiles(),
     }),
     models: t.field({
       type: [Model],
