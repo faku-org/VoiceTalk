@@ -34,6 +34,12 @@ const CANVAS_PER_BODY = 2.6
 const STAGE_PER_BODY = 1.6
 // Pointer travel before a press becomes a drag (a plain click still pokes her).
 const DRAG_SLOP = 6
+// Spring of the drag (stiffness, damping ratio): soft enough to feel weight, quick enough not to lag the hand.
+const SPRING_K = 140
+const SPRING_ZETA = 0.72
+const reducedMotion = () =>
+  typeof matchMedia === 'function' &&
+  matchMedia('(prefers-reduced-motion: reduce)').matches
 // Listening keeps this much of the bands even in silence.
 const LISTEN_FLOOR = 0.25
 
@@ -145,77 +151,128 @@ export function EtherOrb({
   const size = Math.round(stage / STAGE_PER_BODY)
   const canvas = Math.round(size * CANVAS_PER_BODY)
 
-  // Hold and drag her anywhere on the screen except over the sidebar and the title bar. She stays where dropped.
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  // Hold and drag her anywhere on screen except over the sidebar and the title bar. She is on a spring: the
+  // body trails the pointer with damping, the ring is flung behind it (the rig's own ring sway), and on release
+  // she flies back to her place and settles.
   const [dragging, setDragging] = useState(false)
   const slot = useRef<HTMLDivElement>(null)
+  const phys = useRef({ x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: 0, t: 0 })
   const press = useRef<{
     x: number
     y: number
     from: { x: number; y: number }
+    min: { x: number; y: number }
+    max: { x: number; y: number }
     moved: boolean
   } | null>(null)
   const dragged = useRef(false)
 
-  const clampOffset = (want: { x: number; y: number }) => {
-    const box = slot.current?.getBoundingClientRect()
-    if (!box) return want
-    const nav = document.querySelector('nav')?.getBoundingClientRect()
-    const home = { left: box.left - offset.x, top: box.top - offset.y }
-    const min = {
-      x: (nav?.right ?? 0) - home.left,
-      y: (nav?.top ?? 0) - home.top,
+  const step = (now: number) => {
+    const p = phys.current
+    const dt = Math.min(0.032, (now - p.t) / 1000 || 0.016)
+    p.t = now
+    const before = { x: p.x, y: p.y }
+    // Damped spring (damping ratio ~0.7): follows the target, overshoots a touch on the way home.
+    const k = SPRING_K
+    const c = 2 * SPRING_ZETA * Math.sqrt(k)
+    for (const axis of ['x', 'y'] as const) {
+      const v = axis === 'x' ? 'vx' : 'vy'
+      const t = axis === 'x' ? 'tx' : 'ty'
+      p[v] += (k * (p[t] - p[axis]) - c * p[v]) * dt
+      p[axis] += p[v] * dt
     }
-    const max = {
-      x: window.innerWidth - box.width - home.left,
-      y: window.innerHeight - box.height - home.top,
-    }
-    return {
-      x: Math.min(Math.max(want.x, min.x), Math.max(min.x, max.x)),
-      y: Math.min(Math.max(want.y, min.y), Math.max(min.y, max.y)),
+    const el = slot.current
+    if (el) el.style.transform = `translate(${p.x}px, ${p.y}px)`
+    // The ring keeps its momentum: tell the rig the body moved (it expects body radii; y grows downwards).
+    const R = size / 2
+    const follow = ether.out.ring.follow
+    ether.ringLag.x -= ((p.x - before.x) / R) * follow
+    ether.ringLag.y -= ((p.y - before.y) / R) * follow
+    const at = Math.hypot(p.tx - p.x, p.ty - p.y)
+    const speed = Math.hypot(p.vx, p.vy)
+    if (press.current || at > 0.3 || speed > 3) {
+      p.raf = requestAnimationFrame(step)
+    } else {
+      p.x = p.tx
+      p.y = p.ty
+      p.vx = p.vy = 0
+      if (el)
+        el.style.transform = p.x || p.y ? `translate(${p.x}px, ${p.y}px)` : ''
+      p.raf = 0
     }
   }
+  const run = () => {
+    const p = phys.current
+    if (p.raf) return
+    p.t = performance.now()
+    p.raf = requestAnimationFrame(step)
+  }
+  useEffect(() => {
+    const p = phys.current
+    return () => cancelAnimationFrame(p.raf)
+  }, [])
 
   const onDown = (e: ReactPointerEvent) => {
     if (e.button !== 0) return
+    const box = slot.current?.getBoundingClientRect()
+    if (!box) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    press.current = { x: e.clientX, y: e.clientY, from: offset, moved: false }
+    const p = phys.current
+    const nav = document.querySelector('nav')?.getBoundingClientRect()
+    const home = { left: box.left - p.x, top: box.top - p.y }
+    press.current = {
+      x: e.clientX,
+      y: e.clientY,
+      from: { x: p.x, y: p.y },
+      min: { x: (nav?.right ?? 0) - home.left, y: (nav?.top ?? 0) - home.top },
+      max: {
+        x: window.innerWidth - box.width - home.left,
+        y: window.innerHeight - box.height - home.top,
+      },
+      moved: false,
+    }
     dragged.current = false
   }
   const onMove = (e: ReactPointerEvent) => {
-    const p = press.current
-    if (!p) return
-    const dx = e.clientX - p.x
-    const dy = e.clientY - p.y
-    if (!p.moved && Math.hypot(dx, dy) < DRAG_SLOP) return
-    if (!p.moved) {
-      p.moved = true
+    const d = press.current
+    if (!d) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_SLOP) return
+    if (!d.moved) {
+      d.moved = true
       dragged.current = true
       setDragging(true)
     }
-    setOffset(clampOffset({ x: p.from.x + dx, y: p.from.y + dy }))
+    const p = phys.current
+    p.tx = Math.min(
+      Math.max(d.from.x + dx, d.min.x),
+      Math.max(d.min.x, d.max.x),
+    )
+    p.ty = Math.min(
+      Math.max(d.from.y + dy, d.min.y),
+      Math.max(d.min.y, d.max.y),
+    )
+    run()
   }
   const onUp = () => {
+    if (!press.current) return
     press.current = null
     setDragging(false)
+    const p = phys.current
+    p.tx = 0
+    p.ty = 0
+    if (reducedMotion()) {
+      p.x = p.y = p.vx = p.vy = 0
+      if (slot.current) slot.current.style.transform = ''
+    } else run()
   }
-
-  // A resize or a collapsing sidebar can leave her out of bounds: pull her back in.
-  useEffect(() => {
-    const back = () => setOffset((o) => clampOffset(o))
-    window.addEventListener('resize', back)
-    return () => window.removeEventListener('resize', back)
-  })
 
   return (
     <div
       ref={slot}
       className={`relative shrink-0 ${dragging ? 'z-40' : ''}`}
-      style={{
-        width: stage,
-        height: stage,
-        transform: `translate(${offset.x}px, ${offset.y}px)`,
-      }}
+      style={{ width: stage, height: stage }}
     >
       <button
         ref={host}

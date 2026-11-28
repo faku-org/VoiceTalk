@@ -32,7 +32,7 @@ Browser checks ran the web UI (Vite) against a live core with a stubbed Tauri br
 
 - [x] 14. Labels above fields/cards that were still flush left (shared `Field`, Agente, Reconocimiento, Captura, Vocabulario, Discord) now use `label-inset`.
 - [~] 15. Ether's canvas clipped the ring on big reactions: the canvas is now 2.6 body radii per side (was 1.6) and overflows its layout slot, centred. Ring seen whole at rest; the clipping reactions themselves were not replayed.
-- [x] 16. Hold and drag Ether anywhere on screen except the sidebar/title bar; she stays where dropped, a plain click still pokes her. `shots/after-ether-dragged.jpg`
+- [x] 16. Hold and drag Ether anywhere on screen except the sidebar/title bar; she stays where dropped, a plain click still pokes her. Later: she flies back home on release; spring physics (k 140, damping ratio 0.72) for the body and the rig's ring sway is fed the body's motion, so the ring trails. Return to home verified; the feel of the damping and ring swing was not judged by eye (the browser pane throttles animation frames). `shots/after-ether-dragged.jpg`
 
 ## Not verified
 
