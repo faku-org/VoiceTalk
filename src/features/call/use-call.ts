@@ -29,6 +29,8 @@ export interface CallView {
   mode: CallMode
   /** Journal only: listening is paused, the session is still open. */
   paused: boolean
+  /** Id of the session being recorded (the one notes and GraphQL use); kept after it ends. */
+  sessionId: string | null
   /** Wall clock (ms) when the call went live; null otherwise. */
   startedAt: number | null
   agentState: CallState
@@ -45,6 +47,7 @@ const INITIAL: CallView = {
   phase: 'idle',
   mode: 'call',
   paused: false,
+  sessionId: null,
   startedAt: null,
   agentState: 'idle',
   agent: 'idle',
@@ -103,6 +106,7 @@ export function useCall(corePort: number | null, nativeMic = false) {
       ...INITIAL,
       steps: keepTranscript ? v.steps : [],
       mode: v.mode,
+      sessionId: keepTranscript ? v.sessionId : null,
       transcript: keepTranscript ? v.transcript : [],
       latency: keepTranscript ? v.latency : null,
       error: error ?? (keepTranscript ? v.error : null),
@@ -221,6 +225,9 @@ export function useCall(corePort: number | null, nativeMic = false) {
             v.agentState === 'speaking' ? { ...v, agentState: 'listening' } : v,
           )
           break
+        case 'session':
+          setView((v) => ({ ...v, sessionId: event.id }))
+          break
         case 'state':
           if (event.state === 'idle') micLevel.current = 0
           setView((v) =>
@@ -317,5 +324,7 @@ export function useCall(corePort: number | null, nativeMic = false) {
     sendText,
     answerApproval,
     stopAgent,
+    /** Clears a finished session's transcript from the screen. */
+    dismiss: () => teardown(false, null),
   }
 }

@@ -3,13 +3,14 @@ import { CircleAlert } from 'lucide-react'
 import { usePrefs } from '@/app/prefsContext'
 import type { CallMode } from '@/app/prefsTypes'
 import { formatClock } from '@/features/capture/protocol'
+import { SHORTCUT_EVENT, shortcutBus, type ShortcutId } from '@/lib/shortcuts'
 import { CallConversation } from '@/features/chat'
+import { JournalSession } from '@/features/journal/JournalSession'
 import { AgentTimeline } from './AgentTimeline'
 import { useAfter, useElapsedSeconds, useMediaQuery } from './call-hooks'
 import { CallControls, StartNote } from './CallControls'
 import { EtherOrb } from './EtherOrb'
 import { setJournalStatus } from './journalStatus'
-import { JournalPad } from './JournalPad'
 import { modeHint } from './modes'
 import { ModePicker } from './ModePicker'
 import {
@@ -21,6 +22,9 @@ import {
 import { useCall, type CallView } from './use-call'
 
 // Stage side in CSS px. Wide: Ether in the left column. Narrow: small and on top once the call is on.
+// A journal puts her in the middle of the page, a little larger.
+const STAGE_JOURNAL = 200
+const STAGE_JOURNAL_NARROW = 150
 const STAGE_WIDE = 240
 const STAGE_ALONE_NARROW = 160
 const STAGE_CALL_NARROW = 120
@@ -65,38 +69,24 @@ function CallNotices({
 /** The right-hand pane once a session exists: the journal pad or the call transcript. */
 function ConversationPane({
   view,
-  journal,
   inCall,
-  onSend,
   onApproval,
   onStopAgent,
 }: {
   view: CallView
-  journal: boolean
   inCall: boolean
-  onSend: (text: string) => boolean
   onApproval: (id: string, choice: 'once' | 'deny') => void
   onStopAgent: () => void
 }) {
   return (
     <div className="w-full min-w-0 flex-1">
-      {journal ? (
-        <JournalPad
-          entries={view.transcript}
-          active={inCall && view.phase === 'active'}
-          onSend={onSend}
-        />
-      ) : (
-        <>
-          <CallConversation inCall={inCall} live={view.transcript} />
-          <AgentTimeline
-            steps={view.steps}
-            onApproval={onApproval}
-            onStop={onStopAgent}
-          />
-        </>
-      )}
-      {!journal && view.latency && (
+      <CallConversation inCall={inCall} live={view.transcript} />
+      <AgentTimeline
+        steps={view.steps}
+        onApproval={onApproval}
+        onStop={onStopAgent}
+      />
+      {view.latency && (
         <p className="mt-4 font-mono text-xs text-text-muted tabular-nums">
           Último turno: {Math.round(view.latency.latency.totalMs)} ms hasta el
           primer audio
@@ -136,6 +126,7 @@ export function CallScreen({
     sendText,
     answerApproval,
     stopAgent,
+    dismiss,
   } = useCall(corePort, prefs?.capture.nativeMic ?? false)
   const [chosen, pick] = useChosenMode()
   const wide = useMediaQuery('(min-width: 1024px)')
@@ -155,6 +146,32 @@ export function CallScreen({
   }, [journalOpen, paused])
   useEffect(() => () => setJournalStatus(null), [])
 
+  // Shortcuts that belong to this screen (the shell routes them here, see AppShell).
+  useEffect(() => {
+    const onShortcut = (event: Event) => {
+      const id = (event as CustomEvent<ShortcutId>).detail
+      if (id === 'call.toggle') {
+        if (inCall) stop()
+        else if (corePort !== null) void start(chosen)
+      } else if (id === 'call.pause' && journalOpen) {
+        if (paused) resume()
+        else pause()
+      }
+    }
+    shortcutBus.addEventListener(SHORTCUT_EVENT, onShortcut)
+    return () => shortcutBus.removeEventListener(SHORTCUT_EVENT, onShortcut)
+  }, [
+    inCall,
+    corePort,
+    chosen,
+    journalOpen,
+    paused,
+    start,
+    stop,
+    pause,
+    resume,
+  ])
+
   const seconds = useElapsedSeconds(view.phase === 'active')
   const quiet = view.phase === 'idle' && !offline && view.error === null
   const longIdle = useAfter(quiet, RESTING_AFTER_MS)
@@ -167,17 +184,62 @@ export function CallScreen({
     offline,
     longIdle,
   }
-  const orbState = etherStateFor(snapshot)
+  // An open journal listens the whole time it is not paused, so she follows your voice instead of idling in the pauses.
+  const attentive = journalOpen && view.phase === 'active' && !paused
+  const orbState = attentive ? 'listening' : etherStateFor(snapshot)
   // A paused journal is not listening: say so instead of "En espera".
   const word =
     paused && view.phase === 'active'
       ? 'En pausa'
       : stateWord(orbState, view.phase)
-  const stage = wide
-    ? STAGE_WIDE
-    : hasConversation
-      ? STAGE_CALL_NARROW
-      : STAGE_ALONE_NARROW
+  const stage =
+    journal && hasConversation
+      ? wide
+        ? STAGE_JOURNAL
+        : STAGE_JOURNAL_NARROW
+      : wide
+        ? STAGE_WIDE
+        : hasConversation
+          ? STAGE_CALL_NARROW
+          : STAGE_ALONE_NARROW
+
+  const notices = (
+    <CallNotices
+      offlineNotice={offline && !inCall}
+      agentOffline={inCall && !journal && view.agent === 'offline'}
+      error={view.error}
+    />
+  )
+
+  // A journal has its own page: Ether centered, the transcript, the actions and the input bar (and, once it ends,
+  // the review). The call keeps the two-column layout below.
+  if (journal && hasConversation) {
+    return (
+      <JournalSession
+        view={view}
+        levels={levels}
+        open={journalOpen}
+        paused={paused}
+        orb={
+          <EtherOrb
+            state={orbState}
+            phase={view.phase}
+            word={word}
+            stage={stage}
+            levels={levels}
+          />
+        }
+        word={word}
+        clock={view.phase === 'active' ? formatClock(seconds) : null}
+        notices={notices}
+        onSend={sendText}
+        onPause={pause}
+        onResume={resume}
+        onStop={stop}
+        onDone={dismiss}
+      />
+    )
+  }
 
   return (
     <section aria-labelledby="call-title" className="mt-10">
@@ -219,22 +281,13 @@ export function CallScreen({
               {formatClock(seconds)}
             </p>
           )}
-          <CallNotices
-            offlineNotice={offline && !inCall}
-            agentOffline={inCall && !journal && view.agent === 'offline'}
-            error={view.error}
-          />
+          {notices}
           <CallControls
             inCall={inCall}
-            mode={mode}
             chosen={chosen}
-            phase={view.phase}
-            paused={view.paused}
             startDisabled={corePort === null}
             onStart={() => void start(chosen)}
             onStop={stop}
-            onPause={pause}
-            onResume={resume}
           />
           {!hasConversation && <StartNote mode={chosen} />}
         </div>
@@ -242,9 +295,7 @@ export function CallScreen({
         {hasConversation && (
           <ConversationPane
             view={view}
-            journal={journal}
             inCall={inCall}
-            onSend={sendText}
             onApproval={answerApproval}
             onStopAgent={stopAgent}
           />

@@ -183,6 +183,14 @@ export function registerPrefs(builder: AnyBuilder): void {
         completedAt: t.exposeString('completedAt'),
       }),
     })
+  const VocabularyTermRef = builder
+    .objectRef<Preferences['vocabulary'][number]>('VocabularyTerm')
+    .implement({
+      fields: (t) => ({
+        term: t.exposeString('term'),
+        misheard: t.exposeStringList('misheard'),
+      }),
+    })
   const Prefs = builder.objectRef<Preferences>('Preferences').implement({
     fields: (t) => ({
       brain: t.field({ type: Brain, resolve: (p: Preferences) => p.brain }),
@@ -190,6 +198,10 @@ export function registerPrefs(builder: AnyBuilder): void {
       llmUrl: t.exposeString('llmUrl'),
       tts: t.field({ type: TtsPref, resolve: (p: Preferences) => p.tts }),
       stt: t.field({ type: SttModel, resolve: (p: Preferences) => p.stt }),
+      vocabulary: t.field({
+        type: [VocabularyTermRef],
+        resolve: (p: Preferences) => p.vocabulary,
+      }),
       thresholds: t.field({
         type: Thresholds,
         resolve: (p: Preferences) => p.thresholds,
@@ -366,6 +378,12 @@ export function registerPrefs(builder: AnyBuilder): void {
       completedAt: t.string({ required: true }),
     }),
   })
+  const VocabularyTermInput = builder.inputType('VocabularyTermInput', {
+    fields: (t) => ({
+      term: t.string({ required: true }),
+      misheard: t.stringList({ required: true }),
+    }),
+  })
   const PreferencesInput = builder.inputType('PreferencesInput', {
     fields: (t) => ({
       brain: t.field({ type: BrainInput }),
@@ -373,6 +391,7 @@ export function registerPrefs(builder: AnyBuilder): void {
       llmUrl: t.string(),
       tts: t.field({ type: TtsInput }),
       stt: t.field({ type: SttModel }),
+      vocabulary: t.field({ type: [VocabularyTermInput] }),
       thresholds: t.field({ type: ThresholdsInput }),
       folders: t.stringList(),
       location: t.field({ type: LocationInput }),

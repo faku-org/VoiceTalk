@@ -31,6 +31,17 @@ export interface UtteranceRepo {
   add(row: UtteranceRow): void
   list(sessionId: string): UtteranceRow[]
   count(sessionId: string): number
+  /** Replaces the text of a line, keeping what was heard in `original`. Null when the line does not exist. */
+  correct(sessionId: string, id: string, text: string): UtteranceRow | null
+  mark(sessionId: string, id: string, marked: boolean): UtteranceRow | null
+}
+
+/** Links between sessions made by hand. Pairs have no direction. */
+export interface SessionLinkRepo {
+  link(a: string, b: string, at: number): void
+  unlink(a: string, b: string): void
+  /** Ids linked to `sessionId`, newest link first. */
+  list(sessionId: string): string[]
 }
 
 export interface NewNote {
@@ -141,7 +152,23 @@ interface UtteranceDbRow {
   text: string
   source: 'stt' | 'agent' | 'capture'
   speaker_name: string | null
+  marked: number
+  original: string | null
 }
+
+const toUtterance = (r: UtteranceDbRow): UtteranceRow => ({
+  id: r.id,
+  sessionId: r.session_id,
+  speaker: r.speaker,
+  label: r.label,
+  tStart: r.t_start,
+  tEnd: r.t_end,
+  text: r.text,
+  source: r.source,
+  speakerName: r.speaker_name,
+  marked: r.marked === 1,
+  original: r.original,
+})
 
 export class SqliteUtteranceRepo implements UtteranceRepo {
   constructor(private readonly db: Database) {}
@@ -171,17 +198,33 @@ export class SqliteUtteranceRepo implements UtteranceRepo {
         'SELECT * FROM utterances WHERE session_id = ? ORDER BY t_start, rowid',
       )
       .all(sessionId)
-      .map((r) => ({
-        id: r.id,
-        sessionId: r.session_id,
-        speaker: r.speaker,
-        label: r.label,
-        tStart: r.t_start,
-        tEnd: r.t_end,
-        text: r.text,
-        source: r.source,
-        speakerName: r.speaker_name,
-      }))
+      .map(toUtterance)
+  }
+
+  private get(sessionId: string, id: string): UtteranceRow | null {
+    const r = this.db
+      .query<UtteranceDbRow, [string, string]>(
+        'SELECT * FROM utterances WHERE session_id = ? AND id = ?',
+      )
+      .get(sessionId, id)
+    return r ? toUtterance(r) : null
+  }
+
+  correct(sessionId: string, id: string, text: string): UtteranceRow | null {
+    const res = this.db.run(
+      `UPDATE utterances SET original = COALESCE(original, text), text = ?
+       WHERE session_id = ? AND id = ?`,
+      [text, sessionId, id],
+    )
+    return res.changes > 0 ? this.get(sessionId, id) : null
+  }
+
+  mark(sessionId: string, id: string, marked: boolean): UtteranceRow | null {
+    const res = this.db.run(
+      'UPDATE utterances SET marked = ? WHERE session_id = ? AND id = ?',
+      [marked ? 1 : 0, sessionId, id],
+    )
+    return res.changes > 0 ? this.get(sessionId, id) : null
   }
 
   count(sessionId: string): number {
@@ -192,6 +235,34 @@ export class SqliteUtteranceRepo implements UtteranceRepo {
         )
         .get(sessionId)?.n ?? 0
     )
+  }
+}
+
+export class SqliteSessionLinkRepo implements SessionLinkRepo {
+  constructor(private readonly db: Database) {}
+
+  link(a: string, b: string, at: number): void {
+    if (a === b) return
+    const [lo, hi] = a < b ? [a, b] : [b, a]
+    this.db.run(
+      'INSERT INTO session_links (a, b, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+      [lo, hi, at],
+    )
+  }
+
+  unlink(a: string, b: string): void {
+    const [lo, hi] = a < b ? [a, b] : [b, a]
+    this.db.run('DELETE FROM session_links WHERE a = ? AND b = ?', [lo, hi])
+  }
+
+  list(sessionId: string): string[] {
+    return this.db
+      .query<{ other: string }, [string, string, string]>(
+        `SELECT CASE WHEN a = ?1 THEN b ELSE a END AS other FROM session_links
+         WHERE a = ?2 OR b = ?3 ORDER BY created_at DESC`,
+      )
+      .all(sessionId, sessionId, sessionId)
+      .map((r) => r.other)
   }
 }
 

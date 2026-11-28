@@ -69,6 +69,11 @@ class PhononBackend:
         if self._hotwords:
             self._speech.set_hotwords(self._hotwords)
 
+    def set_hotwords(self, words: list[str]) -> None:
+        self._hotwords = words[:MAX_HOTWORDS]
+        if self._speech is not None:
+            self._speech.set_hotwords(self._hotwords)
+
     def transcribe(self, audio: np.ndarray) -> str:
         if self._speech is None:
             raise RuntimeError("stt model not loaded")

@@ -118,6 +118,8 @@ Never mix: a button is never serif, a transcript turn is never Bricolage.
 
 - `dur-fast` 120 hover and press (press scales 0.98), `dur-panel` 180 popovers and docked panel, `dur-view` 200 fade between views, `dur-layout` 240 reflow. All on `ease` `cubic-bezier(0.2, 0, 0, 1)`.
 - Reduced motion: every duration becomes 0 except the view fade, which stays opacity only; the orb keeps its state but drops ambient motion.
+- The journal dictation card is the Murmur effect: a mound of light rises from the card's bottom edge and breathes with the voice, particles fly to the words of each new line and the words rise in once. It is feedback of the mic, not ambient motion; under reduced motion the mound is still and the words appear without moving.
+- Journal screen: Ether centered above the card and kept in `listening` while the journal is open and not paused (she follows the voice level, so the user sees she hears); the controls in one horizontal row right above the input bar; every word of a line is a button (click to correct), the bookmark marks the line. When the journal ends the same card becomes the review with a "Listo" button. The Diarios view (`Ctrl+5`) is a list grouped by day or topic, a search box over all journals, and the journal open beside it with its related journals.
 - Motion explains a change of state; nothing delays an action.
 
 ## Ether
@@ -153,9 +155,15 @@ VoiceTalk lives in two places: the **Island** on the desktop (always there, most
 
 ### App window
 
-- Sidebar shell: icons only on narrow windows, icon + label from `md`. One view at a time with a `dur-view` fade.
+- Frameless window: no native frame. The in-app title bar (`TitleBar`, `titlebar` 40 px) holds the sidebar toggle, the name and the window buttons (minimize, maximize, close); the rest of it is the drag region. Minimum size and shadow come from the OS.
+- Sidebar shell: icons only on narrow windows, icon + label from `md`. One view at a time with a `dur-view` fade. It can be hidden (title bar button or `Ctrl+B`); the choice is remembered on this installation.
+- No scrollbars anywhere: content still scrolls with wheel, touch and keys.
 - Lists left, detail right on wide screens (Sesiones). Details otherwise open in a **docked panel on the right** that floats over content and moves nothing.
-- Preferencias: one area at a time behind pill navigation, each area a card with its own save. The save button is never disabled; a live summary above it lists what is missing.
+- Preferencias: a rail of grouped areas on the left (Asistente: Asistente, Claves, Decisiones; Este equipo: Carpetas, Ubicación, Captura; Interfaz: Apariencia, Atajos; Sistema: Actualizaciones, Servicios) and the open area using all the remaining width. On narrow windows the rail becomes a sticky pill bar under the title bar. An area with many parts splits them into `SubTabs` (Asistente: Cerebro, Voz, Agente) instead of scrolling. Areas that apply at once (Claves, Apariencia, Atajos) have no save button; the others keep one sticky save bar. The save button is never disabled; a live summary above it lists what is missing.
+- Keys live in Preferencias > Claves, one card per key: where it comes from (Guardada aquí, Del sistema, Falta), a masked field, Guardar and Quitar, and "Usar como cerebro / voz" for the providers it unlocks. Import from a `.env` file or from the system environment sits on top. Values are never shown again once saved. See ADR 0019.
+- Gradient blur (`GradientBlur`, `.gblur`): any bar that content scrolls under (title bar, settings pill bar, save bar) blurs what passes behind it with five stacked masked `backdrop-filter` layers plus a tint, so it fades in instead of ending on a line. Decorative, takes no clicks; falls back to the plain tint under reduced transparency.
+- Shortcuts: one registry (`src/lib/shortcuts.ts`) with defaults, rebound in Preferencias > Atajos. A combo needs Ctrl, Alt or Shift plus a key (Cmd counts as Ctrl); a few combos stay reserved and two actions never share one.
+- Accent: the user may change `accent` (and `on-accent`, chosen for contrast) on top of Azul, from presets or any hex, in light and dark. Under 4.5:1 on `surface` the picker warns. Nothing else in the theme changes.
 - Menus, popovers and the selection toolbar float over content; opening one never reflows anything. Esc closes the topmost layer.
 
 ## Components

@@ -1,7 +1,9 @@
 import type { Builder } from '../graphql/schema.ts'
+import type { RelatedSession, SessionHit } from './journal.ts'
 import type { NoteView, Session, Summary, UtteranceRow } from './types.ts'
 
 const MAX_PAGE = 200
+const MAX_LINE = 4000
 
 /**
  * Sessions surface: `sessions`, `session(id)`. Read-only, and it reads notes only through `listExternal`, so
@@ -23,6 +25,12 @@ export function registerNotes(builder: Builder): void {
         }),
         tStart: t.exposeFloat('tStart'),
         tEnd: t.exposeFloat('tEnd'),
+        // Review: a line marked by the user, and what the STT heard once it was corrected by hand.
+        marked: t.boolean({ resolve: (u) => u.marked === true }),
+        original: t.string({
+          nullable: true,
+          resolve: (u) => u.original ?? null,
+        }),
       }),
     })
 
@@ -72,7 +80,107 @@ export function registerNotes(builder: Builder): void {
     }),
   })
 
+  const HitType = builder.objectRef<SessionHit>('SessionHit').implement({
+    fields: (t) => ({
+      session: t.field({ type: SessionType, resolve: (h) => h.session }),
+      snippet: t.exposeString('snippet'),
+      literal: t.exposeBoolean('literal'),
+      semantic: t.exposeBoolean('semantic'),
+      score: t.exposeFloat('score'),
+    }),
+  })
+
+  const RelatedType = builder
+    .objectRef<RelatedSession>('RelatedSession')
+    .implement({
+      fields: (t) => ({
+        session: t.field({ type: SessionType, resolve: (r) => r.session }),
+        // manual: linked by the user. topic: shares a topic. semantic: a similar note.
+        via: t.exposeString('via'),
+        score: t.exposeFloat('score'),
+      }),
+    })
+
+  builder.mutationFields((t) => ({
+    correctUtterance: t.field({
+      type: UtteranceType,
+      nullable: true,
+      args: {
+        sessionId: t.arg.string({ required: true }),
+        utteranceId: t.arg.string({ required: true }),
+        text: t.arg.string({ required: true }),
+      },
+      resolve: (_root, args, ctx) => {
+        const text = args.text.trim()
+        if (!text || text.length > MAX_LINE)
+          throw new Error(
+            `El texto debe tener entre 1 y ${MAX_LINE} caracteres.`,
+          )
+        return ctx
+          .services()
+          .notes.utterances.correct(args.sessionId, args.utteranceId, text)
+      },
+    }),
+    markUtterance: t.field({
+      type: UtteranceType,
+      nullable: true,
+      args: {
+        sessionId: t.arg.string({ required: true }),
+        utteranceId: t.arg.string({ required: true }),
+        marked: t.arg.boolean({ required: true }),
+      },
+      resolve: (_root, args, ctx) =>
+        ctx
+          .services()
+          .notes.utterances.mark(args.sessionId, args.utteranceId, args.marked),
+    }),
+    linkSessions: t.boolean({
+      args: {
+        a: t.arg.string({ required: true }),
+        b: t.arg.string({ required: true }),
+      },
+      resolve: (_root, args, ctx) => {
+        const { sessions, links } = ctx.services().notes
+        if (args.a === args.b || !sessions.get(args.a) || !sessions.get(args.b))
+          return false
+        links.link(args.a, args.b, Date.now())
+        return true
+      },
+    }),
+    unlinkSessions: t.boolean({
+      args: {
+        a: t.arg.string({ required: true }),
+        b: t.arg.string({ required: true }),
+      },
+      resolve: (_root, args, ctx) => {
+        ctx.services().notes.links.unlink(args.a, args.b)
+        return true
+      },
+    }),
+  }))
+
   builder.queryFields((t) => ({
+    // Literal (what was said) plus semantic (what the notes mean) search over sessions.
+    searchSessions: t.field({
+      type: [HitType],
+      args: {
+        query: t.arg.string({ required: true }),
+        source: t.arg.string(),
+        limit: t.arg.int(),
+      },
+      resolve: (_root, args, ctx) =>
+        ctx.services().notes.journal.search(args.query, {
+          source: args.source ?? undefined,
+          limit: args.limit ?? undefined,
+        }),
+    }),
+    // Linked by hand first, then by shared topics and similar notes.
+    relatedSessions: t.field({
+      type: [RelatedType],
+      args: { sessionId: t.arg.string({ required: true }) },
+      resolve: (_root, args, ctx) =>
+        ctx.services().notes.journal.related(args.sessionId),
+    }),
     sessions: t.field({
       type: [SessionType],
       args: {

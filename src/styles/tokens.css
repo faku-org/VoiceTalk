@@ -42,6 +42,7 @@
   --island-max: 560px;
   --island-top: 8px;
   --dock: 400px;
+  --titlebar: 40px; /* in-app title bar (frameless window) */
   --r-full: 9999px;
   --dur-view: 200ms; /* view fade: stays on under reduced motion (opacity only); the kit zeroes the other durations */
 
@@ -84,6 +85,7 @@
   --spacing-row: var(--row);
   --spacing-row-touch: var(--row-touch);
   --spacing-dock: var(--dock);
+  --spacing-titlebar: var(--titlebar);
   --spacing-island-closed: var(--island-closed);
   --spacing-island-row: var(--island-row);
   --spacing-island-max: var(--island-max);

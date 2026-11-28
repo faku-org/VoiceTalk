@@ -41,3 +41,134 @@ body,
 body {
   margin: 0;
 }
+
+/*
+ * No scrollbars: the window is frameless and calm, content still scrolls (wheel, touch, keys).
+ * `scrollbar-width` covers WebView2; the pseudo-element covers older engines.
+ */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Gradient blur: a bar that content scrolls under. Five layers of growing blur, each masked to a
+ * shorter band from the edge, so the blur fades in instead of ending on a line. The tint keeps text
+ * legible. Put it inside a positioned bar: it covers the bar plus `--gb-extend` below (or above) it.
+ */
+.gblur {
+  --gb-extend: 20px;
+  --gb-tint: var(--bg);
+  position: absolute;
+  inset-inline: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.gblur-top {
+  top: 0;
+  height: calc(100% + var(--gb-extend));
+  --gb-dir: to bottom;
+}
+.gblur-bottom {
+  bottom: 0;
+  height: calc(100% + var(--gb-extend));
+  --gb-dir: to top;
+}
+.gblur::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    var(--gb-dir),
+    color-mix(in srgb, var(--gb-tint) 88%, transparent) 0%,
+    color-mix(in srgb, var(--gb-tint) 55%, transparent) 55%,
+    transparent 100%
+  );
+}
+.gblur > i {
+  position: absolute;
+  inset: 0;
+}
+.gblur > i:nth-child(1) {
+  backdrop-filter: blur(1px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 30%,
+    transparent 100%
+  );
+}
+.gblur > i:nth-child(2) {
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 25%,
+    transparent 80%
+  );
+}
+.gblur > i:nth-child(3) {
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 25%,
+    transparent 62%
+  );
+}
+.gblur > i:nth-child(4) {
+  backdrop-filter: blur(8px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 20%,
+    transparent 46%
+  );
+}
+.gblur > i:nth-child(5) {
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 10%,
+    transparent 30%
+  );
+}
+@media (prefers-reduced-transparency: reduce) {
+  .gblur > i {
+    display: none;
+  }
+  .gblur::before {
+    background: linear-gradient(
+      var(--gb-dir),
+      var(--gb-tint) 0%,
+      var(--gb-tint) 70%,
+      transparent 100%
+    );
+  }
+}
+
+/*
+ * Dictation (journal): the page sits on a mound of dots that VoiceMound draws on a canvas. The words of the
+ * newest line rise into place out of a blur, one after another, as pieces from the mound settle on them.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .word-rise {
+    animation: word-rise 420ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+  @keyframes word-rise {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(0.7em);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+}

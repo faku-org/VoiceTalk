@@ -25,6 +25,10 @@ export interface UtteranceRow {
   source: 'stt' | 'agent' | 'capture'
   /** Real name of the speaker in a multi-speaker session (Discord display name). */
   speakerName?: string | null
+  /** Marked while reviewing a journal. */
+  marked?: boolean
+  /** What the STT heard, once the line has been corrected by hand. */
+  original?: string | null
 }
 
 export interface Note {

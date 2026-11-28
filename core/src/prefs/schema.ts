@@ -137,12 +137,25 @@ const agentShape = z.object({
   model: z.string().trim().max(120),
 })
 
+/** A word the user wants heard right, with the ways the STT tends to get it wrong ("Ether" <- "Heater"). */
+export const VOCABULARY_MAX = 100
+const vocabularyTermShape = z.object({
+  term: z.string().trim().min(1).max(60),
+  misheard: z
+    .array(z.string().trim().min(1).max(60))
+    .max(10)
+    .transform((list) => [...new Set(list)]),
+})
+export type VocabularyTerm = z.infer<typeof vocabularyTermShape>
+
 const shape = z.object({
   brain: brainShape,
   agent: agentShape,
   llmUrl: httpUrl,
   tts: ttsShape,
   stt: z.enum(STT_MODELS),
+  /** The user's own vocabulary, layered on the voice sidecar's glossary (names, jargon). */
+  vocabulary: z.array(vocabularyTermShape).max(VOCABULARY_MAX),
   thresholds: thresholdsShape,
   folders: z
     .array(z.string().trim().min(1).max(1024))
@@ -183,6 +196,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   llmUrl: DEFAULT_LLM_URL,
   tts: { provider: DEFAULT_TTS_PROVIDER, voices: defaultTtsVoices() },
   stt: DEFAULT_STT,
+  vocabulary: [],
   thresholds: { respondConfidence: 0.6, vadSensitivity: 0.5, endOfTurnMs: 700 },
   folders: [],
   location: { manual: '', ipGeolocation: false },

@@ -53,3 +53,31 @@ def test_implausibly_long_reply_is_rejected() -> None:
 
 def test_empty_reply_is_rejected() -> None:
     assert asyncio.run(_corrector(lambda r: _reply("   ")).correct("corto")) == "corto"
+
+
+def test_respace_accepts_pure_respacing() -> None:
+    glued = "Nosé,estoyprobandoavercómofuncionaelsistemaensí."
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _reply("No sé, estoy probando a ver cómo funciona el sistema en sí.")
+
+    result = asyncio.run(_corrector(handler).respace(glued))
+    assert result == "No sé, estoy probando a ver cómo funciona el sistema en sí."
+
+
+def test_respace_rejects_changed_letters() -> None:
+    glued = "estoyprobandoavercómofunciona"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _reply("Estoy probando cómo anda")
+
+    assert asyncio.run(_corrector(handler).respace(glued)) == glued
+
+
+def test_respace_falls_back_on_error() -> None:
+    glued = "estoyprobandoavercómofunciona"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    assert asyncio.run(_corrector(handler).respace(glued)) == glued

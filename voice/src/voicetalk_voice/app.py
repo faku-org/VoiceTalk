@@ -32,11 +32,12 @@ from typing import Any, Protocol
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
-from .backends import CATALOG, create_backend, resolve_model_id
-
+from .audio import normalize_level
+from .backends import CATALOG, MAX_HOTWORDS, create_backend, resolve_model_id
 from .glossary import Glossary
 from .llm import LlmCorrector
 from .segmenter import Detector, Segmenter, SpeechEnd, SpeechStart
+from .spacing import has_glued_words
 
 log = logging.getLogger(__name__)
 
@@ -92,16 +93,30 @@ class ModelChoice(BaseModel):
     id: str
 
 
+MAX_VOCABULARY = 100
+
+
+class VocabularyTerm(BaseModel):
+    term: str
+    misheard: list[str] = []
+
+
+class Vocabulary(BaseModel):
+    terms: list[VocabularyTerm]
+
+
 def create_app(settings: Settings | None = None, engine: EngineLike | None = None) -> FastAPI:
     if settings is None:
         settings = Settings.from_env()
-    glossary = Glossary.from_toml(settings.glossary_path)
-    glossary_terms = sorted({entry.canonical for entry in glossary.entries.values()})
+    base_glossary = Glossary.from_toml(settings.glossary_path)
+    glossary_terms = sorted({entry.canonical for entry in base_glossary.entries.values()})
+    # The user's own vocabulary (PUT /glossary) is layered on the file's terms and swapped in whole.
+    active: dict[str, Any] = {"glossary": base_glossary, "hotwords": glossary_terms[:MAX_HOTWORDS]}
     if engine is None:
         from .engine import Engine
 
         # Glossary terms double as hotwords for backends that support them (Phonon).
-        engine = Engine(settings.stt_model, factory=lambda model_id: create_backend(model_id, glossary_terms))
+        engine = Engine(settings.stt_model, factory=lambda model_id: create_backend(model_id, active["hotwords"]))
     llm = (
         LlmCorrector(settings.llm_url, model=settings.llm_model, terms=glossary_terms)
         if settings.llm_url
@@ -129,6 +144,20 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
             "pending": engine.pending,
             "error": engine.error,
         }
+
+    @app.put("/glossary")
+    async def put_glossary(body: Vocabulary) -> dict[str, Any]:
+        """Replace the user's own vocabulary. Their terms come first, so they win a clash and the hotword slots."""
+        terms = [t for t in body.terms if t.term.strip()][:MAX_VOCABULARY]
+        active["glossary"] = base_glossary.with_terms(
+            [(t.term.strip(), [m.strip() for m in t.misheard if m.strip()]) for t in terms]
+        )
+        own = [t.term.strip() for t in terms]
+        active["hotwords"] = list(dict.fromkeys(own + glossary_terms))[:MAX_HOTWORDS]
+        apply = getattr(engine, "set_hotwords", None)
+        if apply is not None:
+            apply(active["hotwords"])
+        return {"terms": len(terms)}
 
     @app.get("/stt/models")
     async def stt_models() -> dict[str, Any]:
@@ -169,14 +198,18 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
         async def transcribe_one(segment: SpeechEnd) -> None:
             started = time.perf_counter()
             try:
-                raw = await loop.run_in_executor(asr_pool, engine.transcribe, segment.audio)
+                # A quiet voice is brought up first: the models guess on whispers.
+                raw = await loop.run_in_executor(asr_pool, engine.transcribe, normalize_level(segment.audio))
             except Exception as exc:
                 log.exception("transcription failed")
                 out.put_nowait({"type": "error", "message": f"transcription failed: {type(exc).__name__}"})
                 return
             stt_ms = int((time.perf_counter() - started) * 1000)
-            text = glossary.correct(raw)
+            text = active["glossary"].correct(raw)
             if llm is not None:
+                # Fast speech can come back glued ("estoyprobando..."): ask for the spaces back first.
+                if has_glued_words(text):
+                    text = await llm.respace(text)
                 text = await llm.correct(text)
             out.put_nowait(
                 {

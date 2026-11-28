@@ -39,6 +39,8 @@ export interface AgentStep {
 }
 
 export type ServerEvent =
+  // First frame of a session: its id, the same one the notes and GraphQL use (to correct a line afterwards).
+  | { type: 'session'; id: string }
   | { type: 'state'; state: CallState }
   | { type: 'agent'; state: AgentState }
   // Upsert by step.id.

@@ -9,6 +9,7 @@ import { registerNotes } from '../notes/graphql.ts'
 import { registerCapture } from '../capture/graphql.ts'
 import { registerDiscord } from '../discord/graphql.ts'
 import { registerChat } from '../chat/graphql.ts'
+import { registerApiKeys } from '../apikeys/graphql.ts'
 
 interface Health {
   ok: boolean
@@ -81,5 +82,6 @@ registerNotes(builder)
 registerCapture(builder)
 registerDiscord(builder)
 registerChat(builder)
+registerApiKeys(builder)
 
 export const schema = builder.toSchema()

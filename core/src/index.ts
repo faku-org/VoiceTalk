@@ -13,13 +13,17 @@ import {
   createCaptureSocket,
   type CaptureSocketData,
 } from './capture/index.ts'
+import { getKeyStore } from './apikeys/store.ts'
 import { loadConfig } from './config.ts'
 import { getPrefsStore } from './prefs/store.ts'
 import { createSttPusher } from './prefs/stt-push.ts'
+import { createVocabularyPusher } from './prefs/vocabulary-push.ts'
 import { createDiscordService } from './discord/index.ts'
 import { createServices } from './services.ts'
 import { VERSION } from './version.ts'
 
+// Saved keys go into process.env first: everything below reads its keys from there.
+getKeyStore()
 const config = loadConfig()
 const services = createServices()
 const core = createCore(config, services)
@@ -35,13 +39,15 @@ const callRuntime = createCallRuntime(config, process.env, {
 })
 // The STT model lives in the voice sidecar; push the stored choice now and on every change (non-fatal).
 const voicePort = Number(process.env.VT_VOICE_PORT)
-createSttPusher({
-  port:
-    Number.isInteger(voicePort) && voicePort > 0
-      ? voicePort
-      : DEFAULT_VOICE_PORT,
-  log: callRuntime.log,
-}).watch(prefsStore)
+const voicePortResolved =
+  Number.isInteger(voicePort) && voicePort > 0 ? voicePort : DEFAULT_VOICE_PORT
+createSttPusher({ port: voicePortResolved, log: callRuntime.log }).watch(
+  prefsStore,
+)
+// Same for the user's own vocabulary (names and jargon the STT should hear right).
+createVocabularyPusher({ port: voicePortResolved, log: callRuntime.log }).watch(
+  prefsStore,
+)
 const call = createCallSocket(callRuntime)
 // Listen-only capture of other apps' calls (ADR 0009). `VT_CAPTURE=off` refuses it at start.
 const capture = createCaptureSocket({

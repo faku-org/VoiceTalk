@@ -49,6 +49,7 @@ class FakeEngine:
         self.model = "phonon"
         self.pending: str | None = None
         self.switched: list[str] = []
+        self.hotwords: list[str] = []
         if ready:
             self.gate.set()
 
@@ -59,6 +60,9 @@ class FakeEngine:
     def switch(self, model_id: str) -> None:
         self.switched.append(model_id)
         self.model = model_id
+
+    def set_hotwords(self, words: list[str]) -> None:
+        self.hotwords = list(words)
 
     def wait_ready(self, timeout: float | None = None) -> bool:
         self.gate.wait(timeout)

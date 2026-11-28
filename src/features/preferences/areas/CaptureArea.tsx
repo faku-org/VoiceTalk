@@ -31,7 +31,7 @@ export function CaptureArea() {
 
   return (
     <form
-      className="max-w-xl space-y-6"
+      className="w-full space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
         void save()

@@ -123,8 +123,11 @@ export class CallSession {
 
   start(): void {
     if (this.active) return
-    this.store.start(this.mode === 'journal' ? JOURNAL_SOURCE : undefined)
+    const call = this.store.start(
+      this.mode === 'journal' ? JOURNAL_SOURCE : undefined,
+    )
     this.active = true
+    this.d.out.json({ type: 'session', id: call.id })
     this.setState('listening')
     this.connectStt()
     void this.probeAgent()
