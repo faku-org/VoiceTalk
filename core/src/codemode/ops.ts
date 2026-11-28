@@ -82,18 +82,20 @@ const fsList = defineOp({
   }),
   handler: async (ctx: CodemodeCtx, input) => {
     if (input.path === undefined) {
-      const entries = []
-      for (const r of ctx.allowlist.roots) {
-        if (!r.real) continue
-        const s = await stat(r.real)
-        entries.push({
-          name: r.real,
-          path: r.real,
-          type: 'dir' as const,
-          size: 0,
-          mtime: Math.floor(s.mtimeMs),
-        })
-      }
+      const entries = await Promise.all(
+        ctx.allowlist.roots
+          .filter((r) => r.real)
+          .map(async (r) => {
+            const s = await stat(r.real!)
+            return {
+              name: r.real!,
+              path: r.real!,
+              type: 'dir' as const,
+              size: 0,
+              mtime: Math.floor(s.mtimeMs),
+            }
+          }),
+      )
       return { path: '', entries, truncated: false }
     }
     const dir = await ctx.allowlist.resolve(input.path)
@@ -106,29 +108,29 @@ const fsList = defineOp({
         Number(b.isDirectory()) - Number(a.isDirectory()) ||
         a.name.localeCompare(b.name),
     )
-    const entries = []
-    for (const d of dirents.slice(0, MAX_LIST)) {
-      const full = join(dir, d.name)
-      if (d.isSymbolicLink()) {
-        // Listed so the agent sees it exists; reading it goes through resolve(), which checks the target.
-        entries.push({
+    const entries = await Promise.all(
+      dirents.slice(0, MAX_LIST).map(async (d) => {
+        const full = join(dir, d.name)
+        if (d.isSymbolicLink()) {
+          // Listed so the agent sees it exists; reading it goes through resolve(), which checks the target.
+          return {
+            name: d.name,
+            path: full,
+            type: 'link' as const,
+            size: 0,
+            mtime: 0,
+          }
+        }
+        const st = await stat(full).catch(() => null)
+        return {
           name: d.name,
           path: full,
-          type: 'link' as const,
-          size: 0,
-          mtime: 0,
-        })
-        continue
-      }
-      const st = await stat(full).catch(() => null)
-      entries.push({
-        name: d.name,
-        path: full,
-        type: st ? kind(st) : ('other' as const),
-        size: st?.isFile() ? st.size : 0,
-        mtime: st ? Math.floor(st.mtimeMs) : 0,
-      })
-    }
+          type: st ? kind(st) : ('other' as const),
+          size: st?.isFile() ? st.size : 0,
+          mtime: st ? Math.floor(st.mtimeMs) : 0,
+        }
+      }),
+    )
     return { path: dir, entries, truncated: dirents.length > MAX_LIST }
   },
 })

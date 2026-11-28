@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   CornerUpLeft,
   Ellipsis,
@@ -124,27 +124,28 @@ export function SelectionToolbar({
 }) {
   const [more, setMore] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const onCloseEvent = useEffectEvent(() => onClose())
 
   // Esc closes the topmost layer: the "Más" list first, then the toolbar.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (more) setMore(false)
-      else onClose()
+      else onCloseEvent()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [more, onClose])
+  }, [more])
 
   // A menu is dismissed by pressing anywhere outside it.
   useEffect(() => {
     if (mode !== 'menu') return
     const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) onClose()
+      if (!rootRef.current?.contains(e.target as Node)) onCloseEvent()
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
-  }, [mode, onClose])
+  }, [mode])
 
   if (mode === 'menu') {
     return (

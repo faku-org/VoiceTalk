@@ -108,6 +108,8 @@ export class Ingester {
       let report: ScanReport
       do {
         this.#again = false
+        // Sequential on purpose: a call that arrives mid-scan sets #again and gets a fresh scan afterwards.
+        // oxlint-disable-next-line react-doctor/async-await-in-loop
         report = await this.#scanOnce()
       } while (this.#again)
       return report

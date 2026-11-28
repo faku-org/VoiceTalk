@@ -52,7 +52,11 @@ export async function gql<T>(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   })
-  const body = (await res.json()) as GraphQLResponse<T>
+  // GraphQL reports its own errors in the body even on a 4xx; anything else that is not OK has no usable body.
+  const body = (await res.json().catch(() => null)) as GraphQLResponse<T> | null
+  if (!body || (!res.ok && !body.errors)) {
+    throw new Error(`El núcleo respondió ${res.status}.`)
+  }
   const first = body.errors?.[0]
   if (first) {
     throw new GraphQLRequestError(first.message, first.extensions?.code ?? null)
