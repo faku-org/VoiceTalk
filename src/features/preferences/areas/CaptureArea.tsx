@@ -1,6 +1,7 @@
+import { Select } from '@/app/Select'
 import { useState } from 'react'
 import { Mic, Scale } from 'lucide-react'
-import { Field, SectionTitle, Switch, inputClass } from '@/app/ui'
+import { Field, SectionTitle, Switch } from '@/app/ui'
 import type { DetectRule, DetectRuleEntry } from '@/app/prefsTypes'
 import { PLATFORMS, ruleFor, withRule } from '@/features/capture/protocol'
 import { useLoadedPrefs } from '@/app/prefsContext'
@@ -124,7 +125,7 @@ export function CaptureArea() {
 
       {detect && (
         <fieldset className="space-y-3 rounded-panel border border-border p-4">
-          <legend className="px-1 text-body-lg font-medium">
+          <legend className="label-inset text-body-lg font-medium">
             Qué hacer en cada plataforma
           </legend>
           {PLATFORMS.filter((p) => p.key !== 'other').map((p) => (
@@ -133,19 +134,19 @@ export function CaptureArea() {
               label={p.label}
               htmlFor={`capture-rule-${p.key}`}
             >
-              <select
+              <Select<DetectRule>
                 id={`capture-rule-${p.key}`}
-                className={inputClass}
                 value={ruleFor(rules, p.key)}
-                onChange={(e) => {
-                  setRules(withRule(rules, p.key, e.target.value as DetectRule))
+                onChange={(rule) => {
+                  setRules(withRule(rules, p.key, rule))
                   dirty()
                 }}
-              >
-                <option value="ask">Preguntar</option>
-                <option value="always">Anotar siempre</option>
-                <option value="never">No preguntar nunca</option>
-              </select>
+                options={[
+                  { value: 'ask', label: 'Preguntar' },
+                  { value: 'always', label: 'Anotar siempre' },
+                  { value: 'never', label: 'No preguntar nunca' },
+                ]}
+              />
             </Field>
           ))}
         </fieldset>

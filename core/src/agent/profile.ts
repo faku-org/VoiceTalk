@@ -1,6 +1,6 @@
 // The `voicetalk` Hermes profile (ADR 0017): where it lives, how its .env is read and written.
 // Shared by the setup script and by core (which reads the API key from the profile .env).
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -191,5 +191,39 @@ export function readAgentKey(env: Env = process.env): string | undefined {
     )
   } catch {
     return undefined
+  }
+}
+
+export interface ProfileList {
+  /** Profiles Hermes has, sorted. The personal `default` one is never listed. */
+  names: string[]
+  /** False when Hermes is not installed or its profiles folder cannot be read. */
+  available: boolean
+  /** Spanish reason for the UI when `available` is false. */
+  reason: string | null
+}
+
+/** The profiles Hermes keeps in `<home>/profiles/<name>/`. Folder names only; nothing inside is read. */
+export function listProfiles(env: Env = process.env): ProfileList {
+  const dir = join(hermesHome(env), 'profiles')
+  try {
+    if (!existsSync(dir))
+      return {
+        names: [],
+        available: false,
+        reason: 'No se encontró Hermes en este equipo.',
+      }
+    const names = readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+      .map((e) => e.name)
+      .filter((name) => name.toLowerCase() !== 'default')
+      .sort((a, b) => a.localeCompare(b))
+    return { names, available: true, reason: null }
+  } catch {
+    return {
+      names: [],
+      available: false,
+      reason: 'No se pudo leer la lista de perfiles de Hermes.',
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   CircleAlert,
   Headphones,
@@ -8,6 +8,9 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { Button, SectionTitle } from '@/app/ui'
+import { Segmented } from '@/app/Segmented'
+import { Swap } from '@/app/Swap'
+import { useDelayedFlag } from '@/lib/useDelayedFlag'
 import { Conversation } from '@/features/chat'
 import {
   fetchSession,
@@ -79,28 +82,12 @@ function FilterTabs({
   onChange: (next: Filter) => void
 }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label="Filtrar sesiones"
-      className="inline-flex gap-1 rounded-control bg-surface-2 p-1"
-    >
-      {FILTERS.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          aria-checked={value === id}
-          onClick={() => onChange(id)}
-          className={`h-8 rounded-control px-3 text-body-lg font-medium transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-            value === id
-              ? 'bg-surface text-accent'
-              : 'text-muted hover:text-text'
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Filtrar sesiones"
+      items={FILTERS}
+      value={value}
+      onChange={onChange}
+    />
   )
 }
 
@@ -208,9 +195,10 @@ function SessionDetail({ session }: { session: SessionDetailData }) {
 }
 
 /** Loads the detail of the selected session. "Loading" is derived: results carry the id they belong to. */
-function useSessionDetail(
-  selected: string | null,
-): Load<SessionDetailData | null> {
+function useSessionDetail(selected: string | null): {
+  result: Load<SessionDetailData | null>
+  stale: boolean
+} {
   const [loaded, setLoaded] = useState<{
     id: string
     result: Load<SessionDetailData | null>
@@ -235,51 +223,77 @@ function useSessionDetail(
     }
   }, [selected])
 
-  return loaded && loaded.id === selected ? loaded.result : { state: 'loading' }
+  // The previous session stays on screen (dimmed) until the next one arrives: no "Cargando" flash per click.
+  return {
+    result:
+      loaded?.result ??
+      ({ state: 'loading' } as Load<SessionDetailData | null>),
+    stale: loaded === null || loaded.id !== selected,
+  }
 }
 
-/** Loads the list for a filter; `reload` shows the loading line again. */
+/**
+ * Loads the list for a filter. A new filter or a reload keeps the list that is on screen until the answer
+ * arrives (`stale`), so switching never flashes a loading line.
+ */
 function useSessionList(filter: Filter) {
-  const [list, setList] = useState<Load<SessionSummaryRow[]>>({
-    state: 'loading',
-  })
-  const load = useCallback(() => {
+  const [settled, setSettled] = useState<
+    ({ filter: Filter } & Load<SessionSummaryRow[]>) | null
+  >(null)
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    let cancelled = false
     fetchSessions(filter === 'journal' ? JOURNAL_SOURCE : undefined).then(
-      (data) => setList({ state: 'ready', data }),
-      (err) => setList({ state: 'error', message: message(err) }),
+      (data) => !cancelled && setSettled({ filter, state: 'ready', data }),
+      (err) =>
+        !cancelled &&
+        setSettled({ filter, state: 'error', message: message(err) }),
     )
-  }, [filter])
-  useEffect(load, [load])
-  const reload = () => {
-    setList({ state: 'loading' })
-    load()
+    return () => {
+      cancelled = true
+    }
+  }, [filter, nonce])
+  return {
+    list: (settled ?? { state: 'loading' }) as Load<SessionSummaryRow[]>,
+    shownFilter: settled?.filter ?? filter,
+    stale: settled === null || settled.filter !== filter,
+    reload: () => setNonce((n) => n + 1),
   }
-  return { list, reload, showLoading: () => setList({ state: 'loading' }) }
 }
 
 /** Right-hand side: nothing picked, loading, error, gone, or the session. */
 function DetailPane({
   selected,
   detail,
+  stale,
 }: {
   selected: string | null
   detail: Load<SessionDetailData | null>
+  stale: boolean
 }) {
+  const slow = useDelayedFlag(stale && detail.state === 'loading')
   if (!selected) {
     return (
-      <p className="flex items-start gap-3 text-body-lg text-muted">
-        <History className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <p className="flex items-center gap-3 text-body-lg text-muted">
+        <History className="size-5 shrink-0" aria-hidden="true" />
         Elige una conversación para ver el detalle.
       </p>
     )
   }
   if (detail.state === 'loading') {
-    return <p className="text-body text-muted">Cargando…</p>
+    return slow ? <p className="text-body text-muted">Cargando…</p> : null
   }
   if (detail.state === 'error') return <ErrorLine text={detail.message} />
   if (detail.data === null)
     return <Empty>Esta conversación ya no existe.</Empty>
-  return <SessionDetail session={detail.data} />
+  return (
+    <div
+      aria-busy={stale}
+      className={`transition-opacity duration-(--dur-fast) ${stale ? 'opacity-60' : ''}`}
+    >
+      <SessionDetail session={detail.data} />
+    </div>
+  )
 }
 
 const EMPTY_TEXT: Record<Filter, string> = {
@@ -291,12 +305,12 @@ const EMPTY_TEXT: Record<Filter, string> = {
 export function SessionsScreen() {
   const [selected, setSelected] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
-  const { list, reload, showLoading } = useSessionList(filter)
-  const detail = useSessionDetail(selected)
+  const { list, reload, stale, shownFilter } = useSessionList(filter)
+  const { result: detail, stale: detailStale } = useSessionDetail(selected)
+  const slowList = useDelayedFlag(stale && list.state === 'loading')
 
   const changeFilter = (next: Filter) => {
     if (next === filter) return
-    showLoading()
     setSelected(null)
     setFilter(next)
   }
@@ -316,31 +330,38 @@ export function SessionsScreen() {
       <FilterTabs value={filter} onChange={changeFilter} />
 
       {list.state === 'error' && <ErrorLine text={list.message} />}
-      {list.state === 'loading' && (
+      {slowList && (
         <p className="text-body text-muted" aria-live="polite">
           Cargando…
         </p>
       )}
-      {list.state === 'ready' && list.data.length === 0 && (
-        <Empty>{EMPTY_TEXT[filter]}</Empty>
-      )}
 
-      {list.state === 'ready' && list.data.length > 0 && (
-        <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
-          <ul aria-label="Conversaciones" className="space-y-2">
-            {list.data.map((row) => (
-              <SessionRow
-                key={row.id}
-                row={row}
-                selected={row.id === selected}
-                onSelect={() => setSelected(row.id)}
-              />
-            ))}
-          </ul>
-          <aside aria-label="Detalle" aria-live="polite">
-            <DetailPane selected={selected} detail={detail} />
-          </aside>
-        </div>
+      {list.state === 'ready' && (
+        <Swap id={shownFilter}>
+          {list.data.length === 0 ? (
+            <Empty>{EMPTY_TEXT[shownFilter]}</Empty>
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+              <ul aria-label="Conversaciones" className="space-y-2">
+                {list.data.map((row) => (
+                  <SessionRow
+                    key={row.id}
+                    row={row}
+                    selected={row.id === selected}
+                    onSelect={() => setSelected(row.id)}
+                  />
+                ))}
+              </ul>
+              <aside aria-label="Detalle" aria-live="polite">
+                <DetailPane
+                  selected={selected}
+                  detail={detail}
+                  stale={detailStale}
+                />
+              </aside>
+            </div>
+          )}
+        </Swap>
       )}
     </div>
   )

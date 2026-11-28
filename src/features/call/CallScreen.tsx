@@ -12,6 +12,7 @@ import { useAfter, useElapsedSeconds, useMediaQuery } from './call-hooks'
 import { CallControls, StartNote } from './CallControls'
 import { EtherOrb } from './EtherOrb'
 import { setJournalStatus } from './journalStatus'
+import { Swap } from '@/app/Swap'
 import { modeHint } from './modes'
 import { ModePicker } from './ModePicker'
 import {
@@ -251,7 +252,9 @@ export function CallScreen({
       {!inCall && (
         <div className="mt-4 space-y-2">
           <ModePicker value={chosen} onChange={pick} />
-          <p className="text-meta text-muted">{modeHint(chosen)}</p>
+          <Swap id={chosen}>
+            <p className="text-meta text-muted">{modeHint(chosen)}</p>
+          </Swap>
         </div>
       )}
 

@@ -31,7 +31,7 @@ export function SaveBar({
             {state.kind === 'saved' && (
               <span className="inline-flex items-center gap-1.5 text-success">
                 <Check className="size-4" aria-hidden="true" />
-                Cambios guardados
+                Guardado
               </span>
             )}
             {state.kind === 'error' && (
