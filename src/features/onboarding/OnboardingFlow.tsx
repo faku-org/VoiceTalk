@@ -66,9 +66,12 @@ export function OnboardingFlow() {
     if (saving) return
     setSaving(true)
     setError(null)
-    const message = await update({ onboarding: completionRecord() })
-    setSaving(false)
-    if (message) setError(message)
+    try {
+      const message = await update({ onboarding: completionRecord() })
+      if (message) setError(message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (

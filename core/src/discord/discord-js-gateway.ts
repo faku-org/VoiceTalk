@@ -94,7 +94,9 @@ export class DiscordJsGateway implements DiscordGateway {
     await this.#client.login(this.#token)
     await ready
     this.#client.on(Events.GuildCreate, (g) => void this.#register(g))
-    for (const g of this.#client.guilds.cache.values()) await this.#register(g)
+    await Promise.all(
+      [...this.#client.guilds.cache.values()].map((g) => this.#register(g)),
+    )
   }
 
   // Guild-scoped commands appear instantly (global ones take up to an hour).

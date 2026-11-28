@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
 import { gql } from './coreClient'
+import { sleep } from './sleep'
 import { PrefsContext, type LoadState, type PrefsApi } from './prefsContext'
 import {
   PREFS_FIELDS,
@@ -54,6 +55,11 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<LoadState>('loading')
   const [error, setError] = useState<string | null>(null)
   const [prefs, setPrefs] = useState<Preferences | null>(null)
+  // Last committed prefs, for rolling back a failed update without a side effect inside the setState updater.
+  const prefsRef = useRef<Preferences | null>(null)
+  useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null)
   const [models, setModels] = useState<ModelStatus[]>([])
 
@@ -86,17 +92,14 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   // Core may still be starting: retry until it answers.
   useEffect(() => {
-    let cancelled = false
-    let timer: number | undefined
-    const attempt = async () => {
-      const ok = await refresh()
-      if (!ok && !cancelled) timer = window.setTimeout(attempt, 1000)
-    }
-    void attempt()
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
+    const controller = new AbortController()
+    void (async () => {
+      while (!controller.signal.aborted) {
+        if (await refresh()) return
+        await sleep(1000, controller.signal)
+      }
+    })()
+    return () => controller.abort()
   }, [refresh])
 
   // Theme: core is the source of truth; localStorage is a pre-paint cache.
@@ -110,11 +113,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback(
     async (patch: PreferencesPatch): Promise<string | null> => {
-      let previous: Preferences | null = null
-      setPrefs((current) => {
-        previous = current
-        return current ? mergeLocal(current, patch) : current
-      })
+      const previous = prefsRef.current
+      setPrefs((current) => (current ? mergeLocal(current, patch) : current))
       try {
         const data = await gql<{ updatePreferences: Preferences }>(
           UPDATE_MUTATION,

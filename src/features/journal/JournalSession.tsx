@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Check,
   NotebookPen,
@@ -10,6 +10,7 @@ import {
 import { usePrefs } from '@/app/prefsContext'
 import { fetchSession } from '@/features/sessions/api'
 import { useLocalStore } from '@/lib/localStore'
+import { usePoll } from '@/lib/usePoll'
 import { bindingsStore, comboLabel } from '@/lib/shortcuts'
 import type { CallLevels, CallView } from '@/features/call/use-call'
 import type { ReviewLine } from './api'
@@ -143,34 +144,21 @@ function Recap({
   } | null>(null)
   const [waiting, setWaiting] = useState(true)
 
-  useEffect(() => {
-    if (!sessionId) return
-    let live = true
-    let tries = 0
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const poll = async () => {
-      tries++
-      try {
-        const detail = await fetchSession(sessionId)
-        if (!live) return
-        if (detail?.summary) {
-          setSummary(detail.summary)
-          setWaiting(false)
-          return
-        }
-      } catch {
-        // core busy: try again
-      }
-      if (!live) return
-      if (tries >= 15) setWaiting(false)
-      else timer = setTimeout(poll, 2500)
-    }
-    void poll()
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [sessionId])
+  usePoll(
+    async () => {
+      const detail = await fetchSession(sessionId!)
+      if (!detail?.summary) return false
+      setSummary(detail.summary)
+      setWaiting(false)
+      return true
+    },
+    {
+      interval: 2500,
+      maxTries: 15,
+      enabled: sessionId !== null,
+      onGiveUp: () => setWaiting(false),
+    },
+  )
 
   const marked = lines.filter((l) => l.marked || l.highlights.length > 0).length
   return (
