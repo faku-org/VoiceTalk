@@ -1,10 +1,10 @@
 import { Mic, NotebookPen, PhoneOff } from 'lucide-react'
 import type { CallMode } from '@/app/prefsTypes'
+import { actionClass } from '@/app/ui'
 import { useLocalStore } from '@/lib/localStore'
 import { bindingsStore, comboLabel } from '@/lib/shortcuts'
 
-const BUTTON =
-  'inline-flex h-row-touch w-full max-w-xs items-center justify-center gap-2 rounded-control px-4 text-body-lg font-medium'
+const BUTTON = `${actionClass} w-full max-w-xs`
 
 /**
  * Start button before a session, "Terminar" while a call is open. A journal's own actions (pause, end) sit above
@@ -34,7 +34,7 @@ export function CallControls({
         onClick={onStart}
         disabled={startDisabled}
         title={`${chosen === 'journal' ? 'Empezar diario' : 'Iniciar llamada'} (${toggleHint})`}
-        className={`${BUTTON} bg-accent text-on-accent disabled:opacity-50`}
+        className={`${BUTTON} bg-accent text-on-accent hover:brightness-110`}
       >
         <StartIcon className="size-4" aria-hidden="true" />
         {chosen === 'journal' ? 'Empezar diario' : 'Iniciar llamada'}
@@ -46,7 +46,7 @@ export function CallControls({
       type="button"
       onClick={onStop}
       title={`Terminar (${toggleHint})`}
-      className={`${BUTTON} bg-danger text-on-danger`}
+      className={`${BUTTON} bg-danger text-on-danger hover:brightness-110`}
     >
       <PhoneOff className="size-4" aria-hidden="true" />
       Terminar
