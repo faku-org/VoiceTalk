@@ -13,6 +13,7 @@ import {
   createCaptureSocket,
   type CaptureSocketData,
 } from './capture/index.ts'
+import { getKeyStore } from './apikeys/store.ts'
 import { loadConfig } from './config.ts'
 import { getPrefsStore } from './prefs/store.ts'
 import { createSttPusher } from './prefs/stt-push.ts'
@@ -20,6 +21,8 @@ import { createDiscordService } from './discord/index.ts'
 import { createServices } from './services.ts'
 import { VERSION } from './version.ts'
 
+// Saved keys go into process.env first: everything below reads its keys from there.
+getKeyStore()
 const config = loadConfig()
 const services = createServices()
 const core = createCore(config, services)

@@ -4,7 +4,7 @@ import { ModelsPanel } from '../ModelsPanel'
 
 export function ServicesArea() {
   return (
-    <div className="max-w-xl space-y-8">
+    <div className="w-full space-y-8">
       <section className="space-y-2">
         <SectionTitle
           title="Servicios"

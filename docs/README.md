@@ -40,9 +40,11 @@ Setup, environment variables, icons, signing key, GitHub secrets and releases: [
 - [0018: Journal mode](adr/0018-journal-mode.md): mic to transcript with no reply and no audio, `?mode=journal` on `WS /call`, source `journal`, summary at the end, mode picker and Sesiones filter.
 
 - [0017: Hermes Agent](adr/0017-hermes-agent.md): Ether's hands. `voicetalk` profile (`bun run agent:profile`), OpenRouter or local model, privacy and data policy, `smart` approvals (Hermes' dangerous-command filter plus a cheap guardian model), Runs API client in core, `act` op, approval timeline, Tauri-managed gateway, real smoke results.
+- [0019: Key store and UI-local settings](adr/0019-key-store.md): every key in one place (`secrets.json` in core, applied to the env, never sent to the webview), import from `.env` or the system, provider choice beside the key; sidebar, shortcuts and accent as installation-local settings.
 
 ## Fixes batches
 
+- [2026-11-27 (v0.21.0)](fixes-2026-11-27-v0.21.0/README.md): central keys, settings sections and full width, frameless window, gradient blur, hideable sidebar, shortcuts, accent theming, journal dictation card.
 - [2026-11-14 (v0.10.0)](fixes-2026-11-14-v0.10.0/README.md): Phonon default STT, model selection, prefs applied to the runtime.
 - [2026-11-14 (v0.9.1)](fixes-2026-11-14-v0.9.1/README.md): system audio cancellation, `</think>` leak, Ether in the call.
 - [2026-11-14 (v0.6.0)](fixes-2026-11-14-v0.6.0/README.md): brain providers, voice providers, chat tab, dashboard, generative UI, CUA. Roadmap: [project 6](https://github.com/orgs/faku-org/projects/6).

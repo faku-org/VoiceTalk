@@ -13,7 +13,7 @@ import {
   type TtsProviderId,
 } from '../tts/catalog.ts'
 import type { TtsOptions, TtsProvider, WarmableTts } from '../tts/provider.ts'
-import { createTtsProvider } from '../tts/registry.ts'
+import { createTtsProvider, ttsKeysFromEnv } from '../tts/registry.ts'
 
 export type { WarmableTts }
 type Env = Record<string, string | undefined>
@@ -61,10 +61,13 @@ export function createLiveProviders(opts: LiveProvidersOptions): LiveProviders {
     opts.makeTts ??
     ((provider, apiKey, voiceId) =>
       createTtsProvider(provider, { apiKey, voiceId }))
-  const keys: Partial<Record<TtsProviderId, string | undefined>> = {
+  const startupKeys: Partial<Record<TtsProviderId, string | undefined>> = {
     cartesia: opts.cartesiaApiKey,
     xai: opts.xaiApiKey,
   }
+  // The env is read on every use: a key saved from the app (ADR 0019) applies without a restart.
+  const keyFor = (provider: TtsProviderId): string | undefined =>
+    ttsKeysFromEnv(opts.env)[provider] ?? startupKeys[provider]
   const log = opts.log ?? (() => {})
   const envConfig = loadLlmConfig(opts.env)
 
@@ -139,7 +142,7 @@ export function createLiveProviders(opts: LiveProvidersOptions): LiveProviders {
 
   function currentTts(): WarmableTts | null {
     const { provider, voiceId } = selectedTts()
-    const apiKey = keys[provider]
+    const apiKey = keyFor(provider)
     if (!apiKey) {
       // No key for the selected provider: retire what is cached so it is rebuilt when a key shows up.
       if (ttsCached) {
@@ -150,7 +153,8 @@ export function createLiveProviders(opts: LiveProvidersOptions): LiveProviders {
       }
       return null
     }
-    const key = `${provider}|${voiceId}`
+    // The key is part of the identity, so a new key rebuilds the adapter. It never leaves this string.
+    const key = `${provider}|${voiceId}|${apiKey}`
     if (ttsCached === null) {
       ttsCached = makeTts(provider, apiKey, voiceId)
       ttsKey = key

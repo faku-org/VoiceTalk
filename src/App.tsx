@@ -2,6 +2,7 @@ import { AppShell } from '@/app/AppShell'
 import { PrefsProvider } from '@/app/PrefsProvider'
 import { usePrefs } from '@/app/prefsContext'
 import { LoadingScreen } from '@/app/ServiceStatus'
+import { useAccent } from '@/app/useAccent'
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow'
 import { isOnboardingComplete } from '@/features/onboarding/onboarding'
 
@@ -18,6 +19,7 @@ function Gate() {
 }
 
 export default function App() {
+  useAccent()
   return (
     <PrefsProvider>
       <Gate />

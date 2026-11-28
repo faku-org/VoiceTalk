@@ -123,6 +123,28 @@ export interface KeyStatus {
   discord: boolean
 }
 
+export type ApiKeyId =
+  | 'anthropic'
+  | 'openai'
+  | 'xai'
+  | 'custom'
+  | 'cartesia'
+  | 'openrouter'
+  | 'discord'
+
+/** `stored`: saved from the app. `system`: only in the environment core started with. */
+export type ApiKeySource = 'stored' | 'system' | 'none'
+
+/** Which keys exist and where they come from. Values never reach the webview. */
+export interface ApiKeyRow {
+  id: ApiKeyId
+  /** Name of the environment variable, never its value. */
+  env: string
+  source: ApiKeySource
+  /** Changes reach the feature only after the app restarts. */
+  restart: boolean
+}
+
 export interface TtsProviderInfo {
   id: TtsProvider
   name: string

@@ -14,7 +14,7 @@ export function UpdatesArea() {
   const busy = state.kind === 'checking' || state.kind === 'downloading'
 
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="w-full space-y-6">
       <SectionTitle
         title="Actualizaciones"
         description="Las versiones nuevas se descargan firmadas y se instalan al reiniciar."

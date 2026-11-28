@@ -3,6 +3,7 @@ import { CircleAlert } from 'lucide-react'
 import { usePrefs } from '@/app/prefsContext'
 import type { CallMode } from '@/app/prefsTypes'
 import { formatClock } from '@/features/capture/protocol'
+import { SHORTCUT_EVENT, shortcutBus, type ShortcutId } from '@/lib/shortcuts'
 import { CallConversation } from '@/features/chat'
 import { AgentTimeline } from './AgentTimeline'
 import { useAfter, useElapsedSeconds, useMediaQuery } from './call-hooks'
@@ -18,7 +19,7 @@ import {
   stateWord,
   type CallSnapshot,
 } from './ether-state'
-import { useCall, type CallView } from './use-call'
+import { useCall, type CallLevels, type CallView } from './use-call'
 
 // Stage side in CSS px. Wide: Ether in the left column. Narrow: small and on top once the call is on.
 const STAGE_WIDE = 240
@@ -65,16 +66,20 @@ function CallNotices({
 /** The right-hand pane once a session exists: the journal pad or the call transcript. */
 function ConversationPane({
   view,
+  levels,
   journal,
   inCall,
   onSend,
+  onTogglePause,
   onApproval,
   onStopAgent,
 }: {
   view: CallView
+  levels: CallLevels
   journal: boolean
   inCall: boolean
   onSend: (text: string) => boolean
+  onTogglePause: () => void
   onApproval: (id: string, choice: 'once' | 'deny') => void
   onStopAgent: () => void
 }) {
@@ -84,7 +89,10 @@ function ConversationPane({
         <JournalPad
           entries={view.transcript}
           active={inCall && view.phase === 'active'}
+          paused={view.paused}
+          levels={levels}
           onSend={onSend}
+          onTogglePause={onTogglePause}
         />
       ) : (
         <>
@@ -154,6 +162,32 @@ export function CallScreen({
     setJournalStatus(journalOpen ? { paused } : null)
   }, [journalOpen, paused])
   useEffect(() => () => setJournalStatus(null), [])
+
+  // Shortcuts that belong to this screen (the shell routes them here, see AppShell).
+  useEffect(() => {
+    const onShortcut = (event: Event) => {
+      const id = (event as CustomEvent<ShortcutId>).detail
+      if (id === 'call.toggle') {
+        if (inCall) stop()
+        else if (corePort !== null) void start(chosen)
+      } else if (id === 'call.pause' && journalOpen) {
+        if (paused) resume()
+        else pause()
+      }
+    }
+    shortcutBus.addEventListener(SHORTCUT_EVENT, onShortcut)
+    return () => shortcutBus.removeEventListener(SHORTCUT_EVENT, onShortcut)
+  }, [
+    inCall,
+    corePort,
+    chosen,
+    journalOpen,
+    paused,
+    start,
+    stop,
+    pause,
+    resume,
+  ])
 
   const seconds = useElapsedSeconds(view.phase === 'active')
   const quiet = view.phase === 'idle' && !offline && view.error === null
@@ -242,9 +276,11 @@ export function CallScreen({
         {hasConversation && (
           <ConversationPane
             view={view}
+            levels={levels}
             journal={journal}
             inCall={inCall}
             onSend={sendText}
+            onTogglePause={view.paused ? resume : pause}
             onApproval={answerApproval}
             onStopAgent={stopAgent}
           />

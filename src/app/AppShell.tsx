@@ -22,10 +22,15 @@ import type { DiscordStatusHandle } from '@/features/discord'
 import { PreferencesScreen } from '@/features/preferences/PreferencesScreen'
 import { SessionsScreen } from '@/features/sessions/SessionsScreen'
 import { fadeVariants, transition } from '@/lib/motion'
+import { useLocalStore } from '@/lib/localStore'
+import { emitShortcut, type ShortcutId } from '@/lib/shortcuts'
 import { useJournalStatus } from '@/features/call'
 import { useElapsedSeconds } from '@/features/call/call-hooks'
 import { CallSlot } from './callSlot'
 import { usePrefs } from './prefsContext'
+import { sidebarHiddenStore } from './sidebar'
+import { TitleBar } from './TitleBar'
+import { useGlobalShortcuts } from './useShortcuts'
 import { useHermesGateway } from './useHermesGateway'
 
 type View = 'call' | 'capture' | 'discord' | 'sessions' | 'preferences'
@@ -74,7 +79,7 @@ function RecordingBar({
   return (
     <div
       role="status"
-      className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 surface-recording px-4 py-2 text-body-lg sm:px-8"
+      className="sticky top-titlebar z-20 flex flex-wrap items-center gap-x-3 gap-y-1 surface-recording px-4 py-2 text-body-lg sm:px-8"
     >
       <CircleDot className="size-4 shrink-0 text-danger" aria-hidden="true" />
       <span className="font-medium text-danger">Grabando llamada</span>
@@ -100,7 +105,7 @@ function JournalBar({ paused }: { paused: boolean }) {
   return (
     <div
       role="status"
-      className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 surface-recording px-4 py-2 text-body-lg sm:px-8"
+      className="sticky top-titlebar z-20 flex flex-wrap items-center gap-x-3 gap-y-1 surface-recording px-4 py-2 text-body-lg sm:px-8"
     >
       <CircleDot className="size-4 shrink-0 text-danger" aria-hidden="true" />
       <span className="font-medium text-danger">Grabando diario</span>
@@ -124,95 +129,132 @@ export function AppShell() {
   const nav = NAV.filter(({ id }) => id !== 'discord' || discordOn)
   const reduced = useReducedMotion()
   const variants = fadeVariants(reduced)
+  const sidebarHidden = useLocalStore(sidebarHiddenStore)
+  const toggleSidebar = () => sidebarHiddenStore.set(!sidebarHiddenStore.get())
+
+  useGlobalShortcuts((id: ShortcutId) => {
+    switch (id) {
+      case 'sidebar.toggle':
+        toggleSidebar()
+        return
+      case 'nav.call':
+        setView('call')
+        return
+      case 'nav.capture':
+        setView('capture')
+        return
+      case 'nav.discord':
+        if (discordOn) setView('discord')
+        return
+      case 'nav.sessions':
+        setView('sessions')
+        return
+      case 'nav.preferences':
+        setView('preferences')
+        return
+      case 'call.toggle':
+      case 'call.pause':
+        // The call screen owns these; from another view the first press only brings it up.
+        if (view === 'call') emitShortcut(id)
+        else setView('call')
+        return
+    }
+  })
 
   return (
-    <div className="flex min-h-dvh">
-      <nav
-        aria-label="Secciones"
-        className="sticky top-0 flex h-dvh w-14 shrink-0 flex-col gap-1 border-r border-border bg-surface p-2 md:w-56 md:p-3"
-      >
-        <p className="hidden px-3 pb-3 pt-1 font-display text-h3 font-semibold tracking-tight md:block">
-          VoiceTalk
-        </p>
-        {nav.map(({ id, label, icon: Icon }) => {
-          const active = view === id
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setView(id)}
-              aria-current={active ? 'page' : undefined}
-              title={label}
-              className={`flex h-10 items-center justify-center gap-3 rounded-control px-3 text-body-lg font-medium transition-colors duration-(--dur-fast) md:justify-start ${
-                active
-                  ? 'bg-accent/10 text-accent'
-                  : 'text-muted hover:bg-surface-2 hover:text-text'
-              }`}
-            >
-              <Icon className="size-5 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">{label}</span>
-              {id === 'capture' && capture.active && (
-                <>
+    <div className="min-h-dvh pt-titlebar">
+      <TitleBar sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
+      <div className="flex min-h-[calc(100dvh-var(--titlebar))]">
+        <nav
+          aria-label="Secciones"
+          aria-hidden={sidebarHidden || undefined}
+          inert={sidebarHidden}
+          className={`sticky top-titlebar flex h-[calc(100dvh-var(--titlebar))] shrink-0 flex-col gap-1 overflow-hidden bg-surface transition-[width,padding,border-color] duration-(--dur-layout) ease-standard ${
+            sidebarHidden
+              ? 'w-0 border-r border-transparent p-0'
+              : 'w-14 border-r border-border p-2 md:w-56 md:p-3'
+          }`}
+        >
+          {nav.map(({ id, label, icon: Icon }) => {
+            const active = view === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setView(id)}
+                aria-current={active ? 'page' : undefined}
+                title={label}
+                className={`flex h-10 items-center justify-center gap-3 rounded-control px-3 text-body-lg font-medium transition-colors duration-(--dur-fast) md:justify-start ${
+                  active
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-muted hover:bg-surface-2 hover:text-text'
+                }`}
+              >
+                <Icon className="size-5 shrink-0" aria-hidden="true" />
+                <span className="hidden md:inline">{label}</span>
+                {id === 'capture' && capture.active && (
+                  <>
+                    <CircleDot
+                      className="ml-auto hidden size-4 text-danger md:block"
+                      aria-hidden="true"
+                    />
+                    <span className="sr-only">grabando</span>
+                  </>
+                )}
+                {id === 'discord' && recording && (
                   <CircleDot
-                    className="ml-auto hidden size-4 text-danger md:block"
-                    aria-hidden="true"
+                    className="size-3 shrink-0 text-danger md:ml-auto"
+                    aria-label="Transcribiendo"
                   />
-                  <span className="sr-only">grabando</span>
-                </>
-              )}
-              {id === 'discord' && recording && (
-                <CircleDot
-                  className="size-3 shrink-0 text-danger md:ml-auto"
-                  aria-label="Transcribiendo"
-                />
-              )}
-            </button>
-          )
-        })}
-      </nav>
+                )}
+              </button>
+            )
+          })}
+        </nav>
 
-      <DetectPrompt
-        detect={detect}
-        onOpenPreferences={() => setView('preferences')}
-      />
+        <DetectPrompt
+          detect={detect}
+          onOpenPreferences={() => setView('preferences')}
+        />
 
-      <div className="min-w-0 flex-1">
-        <RecordingBar capture={capture} onOpen={() => setView('capture')} />
-        {journal && <JournalBar paused={journal.paused} />}
-        <main className="px-4 py-8 sm:px-8">
-          {recording && (
-            <div
-              role="status"
-              className="mb-6 flex items-center gap-2 surface-recording rounded-control px-3 py-2 text-body text-danger"
-            >
-              <CircleDot className="size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                Transcribiendo {recording.channelName} en Discord (
-                {recording.guildName}).
-              </span>
-              {view !== 'discord' && (
-                <button
-                  type="button"
-                  onClick={() => setView('discord')}
-                  className="shrink-0 font-medium underline"
-                >
-                  Ver
-                </button>
-              )}
-            </div>
-          )}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={view}
-              initial={variants.initial}
-              animate={variants.animate}
-              exit={variants.exit}
-              transition={transition}
-            >
-              <ViewBody view={view} capture={capture} discord={discord} />
-            </motion.div>
-          </AnimatePresence>
-        </main>
+        <div className="min-w-0 flex-1">
+          <RecordingBar capture={capture} onOpen={() => setView('capture')} />
+          {journal && <JournalBar paused={journal.paused} />}
+          <main className="px-4 py-8 sm:px-8">
+            {recording && (
+              <div
+                role="status"
+                className="mb-6 flex items-center gap-2 surface-recording rounded-control px-3 py-2 text-body text-danger"
+              >
+                <CircleDot className="size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  Transcribiendo {recording.channelName} en Discord (
+                  {recording.guildName}).
+                </span>
+                {view !== 'discord' && (
+                  <button
+                    type="button"
+                    onClick={() => setView('discord')}
+                    className="shrink-0 font-medium underline"
+                  >
+                    Ver
+                  </button>
+                )}
+              </div>
+            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={view}
+                initial={variants.initial}
+                animate={variants.animate}
+                exit={variants.exit}
+                transition={transition}
+              >
+                <ViewBody view={view} capture={capture} discord={discord} />
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
       </div>
     </div>
   )

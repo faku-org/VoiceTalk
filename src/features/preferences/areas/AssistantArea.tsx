@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Bot,
   Cloud,
@@ -13,7 +13,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { Field, SectionTitle, inputClass } from '@/app/ui'
+import { Field, SectionTitle, SubTabs, inputClass } from '@/app/ui'
 import { useLoadedPrefs } from '@/app/prefsContext'
 import {
   EFFORTS,
@@ -31,6 +31,7 @@ import type {
   TtsVoices,
 } from '@/app/prefsTypes'
 import { SaveBar } from '../SaveBar'
+import { usePreferencesNav } from '../nav'
 import { useAreaSave } from '../useAreaSave'
 import {
   collect,
@@ -90,24 +91,44 @@ const STT_MODELS: ReadonlyArray<{
   },
 ]
 
-function KeyLine({ label, present }: { label: string; present: boolean }) {
-  const Icon = present ? CircleCheck : CircleX
+type Tab = 'brain' | 'voice' | 'agent'
+
+const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
+  { id: 'brain', label: 'Cerebro' },
+  { id: 'voice', label: 'Voz' },
+  { id: 'agent', label: 'Agente' },
+]
+
+/** One panel per tab. Hidden, not unmounted, so a field keeps what the user typed when they switch tabs. */
+function Panel({
+  tab,
+  active,
+  className = 'space-y-6',
+  children,
+}: {
+  tab: Tab
+  active: Tab
+  className?: string
+  children: ReactNode
+}) {
+  const shown = tab === active
   return (
-    <li className="flex items-center gap-2 text-body-lg">
-      <Icon
-        className={`size-4 ${present ? 'text-success' : 'text-muted'}`}
-        aria-hidden="true"
-      />
-      <span>{label}:</span>
-      <span className={present ? 'text-success' : 'text-muted'}>
-        {present ? 'configurada' : 'no configurada'}
-      </span>
-    </li>
+    <div
+      id={shown ? 'assistant-tabs-panel' : undefined}
+      role="tabpanel"
+      aria-labelledby={`assistant-tabs-${tab}`}
+      hidden={!shown}
+      className={className}
+    >
+      {children}
+    </div>
   )
 }
 
 export function AssistantArea() {
   const { prefs, keyStatus } = useLoadedPrefs()
+  const { go } = usePreferencesNav()
+  const [tab, setTab] = useState<Tab>('brain')
   const [provider, setProvider] = useState<BrainProvider>(prefs.brain.provider)
   const [model, setModel] = useState(prefs.brain.model)
   const [baseUrl, setBaseUrl] = useState(prefs.brain.baseUrl)
@@ -177,7 +198,7 @@ export function AssistantArea() {
 
   return (
     <form
-      className="max-w-xl space-y-6"
+      className="w-full space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
         void save()
@@ -186,348 +207,345 @@ export function AssistantArea() {
     >
       <SectionTitle
         title="Asistente"
-        description="Cerebro que responde, reconocimiento de lo que dices, voz con la que habla y agente que actúa en tu PC."
+        description="Cerebro que responde, voz con la que habla y agente que actúa en tu PC."
       />
 
-      <fieldset className="space-y-2">
-        <legend className="text-body-lg font-medium">Cerebro</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PROVIDERS.map((option) => {
-            const active = provider === option.id
-            const Icon = PROVIDER_ICONS[option.id]
-            const hasKey = option.keyField ? keyReady(option.keyField) : null
-            return (
-              <label key={option.id} className={choiceClass(active)}>
-                <span className="flex items-center gap-2 text-body-lg font-medium">
+      <SubTabs
+        items={TABS}
+        value={tab}
+        onChange={setTab}
+        label="Partes del asistente"
+        idPrefix="assistant-tabs"
+      />
+
+      <Panel tab="brain" active={tab}>
+        <fieldset className="space-y-2">
+          <legend className="text-body-lg font-medium">Cerebro</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {PROVIDERS.map((option) => {
+              const active = provider === option.id
+              const Icon = PROVIDER_ICONS[option.id]
+              const hasKey = option.keyField ? keyReady(option.keyField) : null
+              return (
+                <label key={option.id} className={choiceClass(active)}>
+                  <span className="flex items-center gap-2 text-body-lg font-medium">
+                    <input
+                      type="radio"
+                      name="brain-provider"
+                      value={option.id}
+                      checked={active}
+                      onChange={() => {
+                        setProvider(option.id)
+                        // Model ids differ per provider: back to its default.
+                        setModel('')
+                        dirty()
+                      }}
+                      className="accent-(--accent)"
+                    />
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    {option.label}
+                  </span>
+                  <span className="text-meta text-muted">{option.hint}</span>
+                  {option.keyField && (
+                    <span
+                      className={`flex items-center gap-1.5 text-meta ${
+                        hasKey ? 'text-success' : 'text-muted'
+                      }`}
+                    >
+                      {hasKey ? (
+                        <CircleCheck className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <CircleX className="size-3.5" aria-hidden="true" />
+                      )}
+                      {hasKey
+                        ? 'Clave configurada'
+                        : option.keyRequired
+                          ? 'Falta la clave'
+                          : 'Sin clave (opcional)'}
+                    </span>
+                  )}
+                  {option.id === 'local' && (
+                    <span className="flex items-center gap-1.5 text-meta text-muted">
+                      <Cloud
+                        className="size-3.5 shrink-0 opacity-40"
+                        aria-hidden="true"
+                      />
+                      Sin conexión a internet
+                    </span>
+                  )}
+                </label>
+              )
+            })}
+          </div>
+          {info.keyRequired && !keyReady(info.keyField!) && (
+            <p className="text-meta text-muted">
+              Falta la clave {info.keyEnv}: sin ella las llamadas usan el modelo
+              local.{' '}
+              <button
+                type="button"
+                onClick={() => go('keys')}
+                className="font-medium text-accent underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                Agregarla en Claves
+              </button>
+            </p>
+          )}
+        </fieldset>
+
+        {info.endpoint !== 'none' && (
+          <Field
+            label="Dirección del servidor"
+            htmlFor="brain-base-url"
+            hint={
+              info.defaultEndpoint
+                ? `Si la dejas vacía se usa ${info.defaultEndpoint}.`
+                : 'Servidor compatible con la API de OpenAI, por ejemplo http://127.0.0.1:1234.'
+            }
+            error={baseUrlError}
+          >
+            <input
+              id="brain-base-url"
+              className={inputClass}
+              value={baseUrl}
+              onChange={(e) => {
+                setBaseUrl(e.target.value)
+                dirty()
+              }}
+              placeholder={info.defaultEndpoint ?? 'https://'}
+              aria-invalid={baseUrlError ? true : undefined}
+              aria-describedby={
+                baseUrlError ? 'brain-base-url-error' : 'brain-base-url-hint'
+              }
+              inputMode="url"
+              spellCheck={false}
+            />
+          </Field>
+        )}
+
+        <Field
+          label="Modelo"
+          htmlFor="brain-model"
+          hint={
+            info.defaultModel
+              ? `Si lo dejas vacío se usa ${info.defaultModel}.`
+              : provider === 'local'
+                ? 'Opcional. El servidor local usa el modelo que tiene cargado.'
+                : 'Nombre del modelo tal como lo publica el servidor.'
+          }
+          error={modelError}
+        >
+          <input
+            id="brain-model"
+            className={`${inputClass} font-mono`}
+            value={model}
+            onChange={(e) => {
+              setModel(e.target.value)
+              dirty()
+            }}
+            placeholder={info.defaultModel ?? ''}
+            aria-invalid={modelError ? true : undefined}
+            aria-describedby={
+              modelError ? 'brain-model-error' : 'brain-model-hint'
+            }
+            spellCheck={false}
+          />
+        </Field>
+
+        <fieldset className="space-y-2">
+          <legend className="text-body-lg font-medium">
+            Esfuerzo de pensamiento
+          </legend>
+          <div
+            role="radiogroup"
+            aria-label="Esfuerzo de pensamiento"
+            className="grid grid-cols-2 gap-1 rounded-control border border-border bg-surface p-1 sm:grid-cols-4"
+          >
+            {EFFORTS.map((option) => {
+              const active = effort === option.id
+              return (
+                <label
+                  key={option.id}
+                  className={`flex h-9 cursor-pointer items-center justify-center rounded-control text-body-lg transition-colors duration-(--dur-fast) has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                    active
+                      ? 'bg-accent/15 font-medium text-text'
+                      : 'text-muted hover:bg-surface-2'
+                  }`}
+                >
                   <input
                     type="radio"
-                    name="brain-provider"
+                    name="brain-effort"
                     value={option.id}
                     checked={active}
                     onChange={() => {
-                      setProvider(option.id)
-                      // Model ids differ per provider: back to its default.
-                      setModel('')
+                      setEffort(option.id)
                       dirty()
                     }}
-                    className="accent-(--accent)"
+                    className="sr-only"
                   />
-                  <Icon className="size-4 shrink-0" aria-hidden="true" />
                   {option.label}
-                </span>
-                <span className="text-meta text-muted">{option.hint}</span>
-                {option.keyField && (
-                  <span
-                    className={`flex items-center gap-1.5 text-meta ${
-                      hasKey ? 'text-success' : 'text-muted'
-                    }`}
-                  >
-                    {hasKey ? (
-                      <CircleCheck className="size-3.5" aria-hidden="true" />
-                    ) : (
-                      <CircleX className="size-3.5" aria-hidden="true" />
-                    )}
-                    {hasKey
-                      ? 'Clave configurada'
-                      : option.keyRequired
-                        ? 'Falta la clave'
-                        : 'Sin clave (opcional)'}
+                </label>
+              )
+            })}
+          </div>
+          <p className="text-meta text-muted">
+            Más esfuerzo mejora el razonamiento, pero la respuesta tarda más. En
+            una llamada conviene Sin pensar. Si el modelo no admite
+            razonamiento, el ajuste no tiene efecto.
+          </p>
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="text-body-lg font-medium">Estilo</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {STYLES.map((option) => {
+              const active = style === option.id
+              return (
+                <label key={option.id} className={choiceClass(active)}>
+                  <span className="flex items-center gap-2 text-body-lg font-medium">
+                    <input
+                      type="radio"
+                      name="brain-style"
+                      value={option.id}
+                      checked={active}
+                      onChange={() => {
+                        setStyle(option.id)
+                        dirty()
+                      }}
+                      className="accent-(--accent)"
+                    />
+                    {option.label}
                   </span>
-                )}
-                {option.id === 'local' && (
+                  <span className="text-meta text-muted">{option.hint}</span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+
+        <Field
+          label="Instrucciones propias"
+          htmlFor="brain-system-prompt"
+          hint="Se suman al estilo en cada respuesta. Por ejemplo: cómo quieres que te trate."
+          error={promptError}
+        >
+          <textarea
+            id="brain-system-prompt"
+            className={`${inputClass} h-32 resize-y py-2`}
+            value={systemPrompt}
+            onChange={(e) => {
+              setSystemPrompt(e.target.value)
+              dirty()
+            }}
+            maxLength={SYSTEM_PROMPT_MAX + 200}
+            aria-invalid={promptError ? true : undefined}
+            aria-describedby={
+              promptError
+                ? 'brain-system-prompt-error'
+                : 'brain-system-prompt-hint'
+            }
+          />
+          <p className="text-right text-meta text-muted">
+            {systemPrompt.length} / {SYSTEM_PROMPT_MAX}
+          </p>
+        </Field>
+
+        {provider === 'local' && (
+          <Field
+            label="Dirección del modelo local"
+            htmlFor="llm-url"
+            hint="Servidor compatible con la API de OpenAI, por ejemplo llama.cpp."
+            error={urlError}
+          >
+            <input
+              id="llm-url"
+              className={inputClass}
+              value={llmUrl}
+              onChange={(e) => {
+                setLlmUrl(e.target.value)
+                dirty()
+              }}
+              aria-invalid={urlError ? true : undefined}
+              aria-describedby={urlError ? 'llm-url-error' : 'llm-url-hint'}
+              inputMode="url"
+              spellCheck={false}
+            />
+          </Field>
+        )}
+      </Panel>
+
+      <Panel tab="voice" active={tab}>
+        <fieldset className="space-y-2">
+          <legend className="text-body-lg font-medium">
+            Reconocimiento de voz
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {STT_MODELS.map((option) => {
+              const active = stt === option.id
+              return (
+                <label key={option.id} className={choiceClass(active)}>
+                  <span className="flex items-center gap-2 text-body-lg font-medium">
+                    <input
+                      type="radio"
+                      name="stt"
+                      value={option.id}
+                      checked={active}
+                      onChange={() => {
+                        setStt(option.id)
+                        dirty()
+                      }}
+                      className="accent-(--accent)"
+                    />
+                    {option.label}
+                  </span>
                   <span className="flex items-center gap-1.5 text-meta text-muted">
-                    <Cloud
-                      className="size-3.5 shrink-0 opacity-40"
+                    <option.Icon
+                      className="size-3.5 shrink-0"
                       aria-hidden="true"
                     />
-                    Sin conexión a internet
+                    {option.runsOn}
                   </span>
-                )}
-              </label>
-            )
-          })}
-        </div>
-        {info.keyRequired && !keyReady(info.keyField!) && (
+                  <span className="text-meta text-muted">{option.hint}</span>
+                </label>
+              )
+            })}
+          </div>
           <p className="text-meta text-muted">
-            Sin la clave {info.keyEnv} en el entorno del núcleo, las llamadas
-            usan el modelo local.
+            El cambio se aplica en unos segundos: el modelo se carga en segundo
+            plano y la llamada en curso no se corta.
           </p>
-        )}
-      </fieldset>
+        </fieldset>
 
-      {info.endpoint !== 'none' && (
-        <Field
-          label="Dirección del servidor"
-          htmlFor="brain-base-url"
-          hint={
-            info.defaultEndpoint
-              ? `Si la dejas vacía se usa ${info.defaultEndpoint}.`
-              : 'Servidor compatible con la API de OpenAI, por ejemplo http://127.0.0.1:1234.'
-          }
-          error={baseUrlError}
-        >
-          <input
-            id="brain-base-url"
-            className={inputClass}
-            value={baseUrl}
-            onChange={(e) => {
-              setBaseUrl(e.target.value)
-              dirty()
-            }}
-            placeholder={info.defaultEndpoint ?? 'https://'}
-            aria-invalid={baseUrlError ? true : undefined}
-            aria-describedby={
-              baseUrlError ? 'brain-base-url-error' : 'brain-base-url-hint'
-            }
-            inputMode="url"
-            spellCheck={false}
-          />
-        </Field>
-      )}
-
-      <Field
-        label="Modelo"
-        htmlFor="brain-model"
-        hint={
-          info.defaultModel
-            ? `Si lo dejas vacío se usa ${info.defaultModel}.`
-            : provider === 'local'
-              ? 'Opcional. El servidor local usa el modelo que tiene cargado.'
-              : 'Nombre del modelo tal como lo publica el servidor.'
-        }
-        error={modelError}
-      >
-        <input
-          id="brain-model"
-          className={`${inputClass} font-mono`}
-          value={model}
-          onChange={(e) => {
-            setModel(e.target.value)
+        <VoiceField
+          provider={ttsProvider}
+          voices={voices}
+          error={voiceError}
+          keyStatus={keyStatus}
+          onProvider={(next) => {
+            setTtsProvider(next)
             dirty()
           }}
-          placeholder={info.defaultModel ?? ''}
-          aria-invalid={modelError ? true : undefined}
-          aria-describedby={
-            modelError ? 'brain-model-error' : 'brain-model-hint'
-          }
-          spellCheck={false}
-        />
-      </Field>
-
-      <fieldset className="space-y-2">
-        <legend className="text-body-lg font-medium">
-          Esfuerzo de pensamiento
-        </legend>
-        <div
-          role="radiogroup"
-          aria-label="Esfuerzo de pensamiento"
-          className="grid grid-cols-2 gap-1 rounded-control border border-border bg-surface p-1 sm:grid-cols-4"
-        >
-          {EFFORTS.map((option) => {
-            const active = effort === option.id
-            return (
-              <label
-                key={option.id}
-                className={`flex h-9 cursor-pointer items-center justify-center rounded-control text-body-lg transition-colors duration-(--dur-fast) has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-                  active
-                    ? 'bg-accent/15 font-medium text-text'
-                    : 'text-muted hover:bg-surface-2'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="brain-effort"
-                  value={option.id}
-                  checked={active}
-                  onChange={() => {
-                    setEffort(option.id)
-                    dirty()
-                  }}
-                  className="sr-only"
-                />
-                {option.label}
-              </label>
-            )
-          })}
-        </div>
-        <p className="text-meta text-muted">
-          Más esfuerzo mejora el razonamiento, pero la respuesta tarda más. En
-          una llamada conviene Sin pensar. Si el modelo no admite razonamiento,
-          el ajuste no tiene efecto.
-        </p>
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="text-body-lg font-medium">Estilo</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {STYLES.map((option) => {
-            const active = style === option.id
-            return (
-              <label key={option.id} className={choiceClass(active)}>
-                <span className="flex items-center gap-2 text-body-lg font-medium">
-                  <input
-                    type="radio"
-                    name="brain-style"
-                    value={option.id}
-                    checked={active}
-                    onChange={() => {
-                      setStyle(option.id)
-                      dirty()
-                    }}
-                    className="accent-(--accent)"
-                  />
-                  {option.label}
-                </span>
-                <span className="text-meta text-muted">{option.hint}</span>
-              </label>
-            )
-          })}
-        </div>
-      </fieldset>
-
-      <Field
-        label="Instrucciones propias"
-        htmlFor="brain-system-prompt"
-        hint="Se suman al estilo en cada respuesta. Por ejemplo: cómo quieres que te trate."
-        error={promptError}
-      >
-        <textarea
-          id="brain-system-prompt"
-          className={`${inputClass} h-32 resize-y py-2`}
-          value={systemPrompt}
-          onChange={(e) => {
-            setSystemPrompt(e.target.value)
+          onVoice={(id, voiceId) => {
+            setVoices((prev) => ({ ...prev, [id]: voiceId }))
             dirty()
           }}
-          maxLength={SYSTEM_PROMPT_MAX + 200}
-          aria-invalid={promptError ? true : undefined}
-          aria-describedby={
-            promptError
-              ? 'brain-system-prompt-error'
-              : 'brain-system-prompt-hint'
-          }
         />
-        <p className="text-right text-meta text-muted">
-          {systemPrompt.length} / {SYSTEM_PROMPT_MAX}
-        </p>
-      </Field>
+      </Panel>
 
-      <fieldset className="space-y-2">
-        <legend className="text-body-lg font-medium">
-          Reconocimiento de voz
-        </legend>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {STT_MODELS.map((option) => {
-            const active = stt === option.id
-            return (
-              <label key={option.id} className={choiceClass(active)}>
-                <span className="flex items-center gap-2 text-body-lg font-medium">
-                  <input
-                    type="radio"
-                    name="stt"
-                    value={option.id}
-                    checked={active}
-                    onChange={() => {
-                      setStt(option.id)
-                      dirty()
-                    }}
-                    className="accent-(--accent)"
-                  />
-                  {option.label}
-                </span>
-                <span className="flex items-center gap-1.5 text-meta text-muted">
-                  <option.Icon
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  {option.runsOn}
-                </span>
-                <span className="text-meta text-muted">{option.hint}</span>
-              </label>
-            )
-          })}
-        </div>
-        <p className="text-meta text-muted">
-          El cambio se aplica en unos segundos: el modelo se carga en segundo
-          plano y la llamada en curso no se corta.
-        </p>
-      </fieldset>
-
-      {provider === 'local' && (
-        <Field
-          label="Dirección del modelo local"
-          htmlFor="llm-url"
-          hint="Servidor compatible con la API de OpenAI, por ejemplo llama.cpp."
-          error={urlError}
-        >
-          <input
-            id="llm-url"
-            className={inputClass}
-            value={llmUrl}
-            onChange={(e) => {
-              setLlmUrl(e.target.value)
-              dirty()
-            }}
-            aria-invalid={urlError ? true : undefined}
-            aria-describedby={urlError ? 'llm-url-error' : 'llm-url-hint'}
-            inputMode="url"
-            spellCheck={false}
-          />
-        </Field>
-      )}
-
-      <VoiceField
-        provider={ttsProvider}
-        voices={voices}
-        error={voiceError}
-        keyStatus={keyStatus}
-        onProvider={(next) => {
-          setTtsProvider(next)
-          dirty()
-        }}
-        onVoice={(id, voiceId) => {
-          setVoices((prev) => ({ ...prev, [id]: voiceId }))
-          dirty()
-        }}
-      />
-
-      <AgentField
-        draft={agent}
-        savedKey={prefs.agent}
-        errors={{
-          url: errorOf('agentUrl'),
-          profile: errorOf('agentProfile'),
-          model: errorOf('agentModel'),
-        }}
-        onChange={(next) => {
-          setAgent((prev) => ({ ...prev, ...next }))
-          dirty()
-        }}
-      />
-
-      <div className="space-y-2">
-        <h3 className="text-body-lg font-medium">Claves</h3>
-        <ul className="space-y-1">
-          <KeyLine
-            label="Cartesia (voz)"
-            present={keyStatus?.cartesia ?? false}
-          />
-          <KeyLine
-            label="Anthropic (Claude)"
-            present={keyStatus?.anthropic ?? false}
-          />
-          <KeyLine label="OpenAI" present={keyStatus?.openai ?? false} />
-          <KeyLine label="xAI (Grok y voz)" present={keyStatus?.xai ?? false} />
-          <KeyLine
-            label="Servidor personalizado"
-            present={keyStatus?.custom ?? false}
-          />
-        </ul>
-        <p className="text-meta text-muted">
-          Las claves se leen del entorno del núcleo; nunca se guardan en las
-          preferencias ni llegan a esta ventana.
-        </p>
-      </div>
+      <Panel tab="agent" active={tab}>
+        <AgentField
+          draft={agent}
+          savedKey={prefs.agent}
+          errors={{
+            url: errorOf('agentUrl'),
+            profile: errorOf('agentProfile'),
+            model: errorOf('agentModel'),
+          }}
+          onChange={(next) => {
+            setAgent((prev) => ({ ...prev, ...next }))
+            dirty()
+          }}
+        />
+      </Panel>
 
       <SaveBar issues={shownIssues} state={state} onSave={() => void save()} />
     </form>

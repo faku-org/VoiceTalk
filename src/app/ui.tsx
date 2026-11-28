@@ -114,6 +114,74 @@ export function Switch({
   )
 }
 
+/** Pill navigation between sibling sections of one screen. Controlled; the caller renders the panel. */
+export function SubTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  idPrefix,
+}: {
+  items: ReadonlyArray<{ id: T; label: string }>
+  value: T
+  onChange: (next: T) => void
+  label: string
+  /** Panels carry `id={`${idPrefix}-panel`}` and `aria-labelledby={`${idPrefix}-${value}`}`. */
+  idPrefix: string
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="flex flex-wrap gap-1 rounded-full border border-border bg-surface p-1"
+    >
+      {items.map((item) => {
+        const active = item.id === value
+        return (
+          <button
+            key={item.id}
+            id={`${idPrefix}-${item.id}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls={`${idPrefix}-panel`}
+            onClick={() => onChange(item.id)}
+            className={`h-8 rounded-full px-4 text-body-lg font-medium transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+              active
+                ? 'bg-accent/10 text-accent'
+                : 'text-muted hover:bg-surface-2 hover:text-text'
+            }`}
+          >
+            {item.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * Blur that fades in over content scrolling under a bar (CSS in index.css). Place it as the first child of a
+ * positioned bar; `side` is the bar's edge the content meets. Decorative: it takes no clicks.
+ */
+export function GradientBlur({
+  side,
+  className = '',
+}: {
+  side: 'top' | 'bottom'
+  className?: string
+}) {
+  return (
+    <div aria-hidden="true" className={`gblur gblur-${side} ${className}`}>
+      <i />
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  )
+}
+
 export function SectionTitle({
   title,
   description,

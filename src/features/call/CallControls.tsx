@@ -1,5 +1,7 @@
 import { Mic, NotebookPen, Pause, PhoneOff, Play, Square } from 'lucide-react'
 import type { CallMode } from '@/app/prefsTypes'
+import { useLocalStore } from '@/lib/localStore'
+import { bindingsStore, comboLabel } from '@/lib/shortcuts'
 import type { CallPhase } from './use-call'
 
 const BUTTON =
@@ -57,6 +59,8 @@ export function CallControls({
   onPause: () => void
   onResume: () => void
 }) {
+  const bindings = useLocalStore(bindingsStore)
+  const toggleHint = comboLabel(bindings['call.toggle'])
   if (!inCall) {
     const StartIcon = chosen === 'journal' ? NotebookPen : Mic
     return (
@@ -64,6 +68,7 @@ export function CallControls({
         type="button"
         onClick={onStart}
         disabled={startDisabled}
+        title={`${chosen === 'journal' ? 'Empezar diario' : 'Iniciar llamada'} (${toggleHint})`}
         className={`${BUTTON} bg-accent text-on-accent disabled:opacity-50`}
       >
         <StartIcon className="size-4" aria-hidden="true" />
@@ -86,6 +91,7 @@ export function CallControls({
       <button
         type="button"
         onClick={onStop}
+        title={`${journal ? 'Terminar diario' : 'Terminar'} (${toggleHint})`}
         className={`${BUTTON} bg-danger text-on-danger`}
       >
         <StopIcon className="size-4" aria-hidden="true" />
