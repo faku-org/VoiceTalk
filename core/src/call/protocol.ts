@@ -56,6 +56,10 @@ export type ClientControl =
   // Answer to an approval step: `once` = Permitir, `deny` = No / Esc.
   | { type: 'approval'; id: string; choice: 'once' | 'deny' }
   | { type: 'agent_stop' }
+  // Journal mode (ADR 0018): pause/resume the recording, or add a typed line.
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'text'; text: string }
 
 export function parseClientControl(raw: string): ClientControl | null {
   let v: unknown
@@ -68,6 +72,10 @@ export function parseClientControl(raw: string): ClientControl | null {
   const o = v as Record<string, unknown>
   if (o.type === 'stop') return { type: 'stop' }
   if (o.type === 'agent_stop') return { type: 'agent_stop' }
+  if (o.type === 'pause') return { type: 'pause' }
+  if (o.type === 'resume') return { type: 'resume' }
+  if (o.type === 'text' && typeof o.text === 'string')
+    return { type: 'text', text: o.text }
   if (
     o.type === 'approval' &&
     typeof o.id === 'string' &&

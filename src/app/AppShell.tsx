@@ -22,6 +22,8 @@ import type { DiscordStatusHandle } from '@/features/discord'
 import { PreferencesScreen } from '@/features/preferences/PreferencesScreen'
 import { SessionsScreen } from '@/features/sessions/SessionsScreen'
 import { fadeVariants, transition } from '@/lib/motion'
+import { useJournalStatus } from '@/features/call'
+import { useElapsedSeconds } from '@/features/call/call-hooks'
 import { CallSlot } from './callSlot'
 import { usePrefs } from './prefsContext'
 import { useHermesGateway } from './useHermesGateway'
@@ -91,8 +93,26 @@ function RecordingBar({
   )
 }
 
+/** Same bar for an open journal session (ADR 0018): it stays pinned the whole time, paused or not. */
+function JournalBar({ paused }: { paused: boolean }) {
+  // Mounted only while the session is open, so the clock starts with it.
+  const seconds = useElapsedSeconds(true)
+  return (
+    <div
+      role="status"
+      className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 surface-recording px-4 py-2 text-body-lg sm:px-8"
+    >
+      <CircleDot className="size-4 shrink-0 text-danger" aria-hidden="true" />
+      <span className="font-medium text-danger">Grabando diario</span>
+      {paused && <span className="text-muted">En pausa</span>}
+      <span className="tabular-nums text-muted">{formatClock(seconds)}</span>
+    </div>
+  )
+}
+
 export function AppShell() {
   const [view, setView] = useState<View>('call')
+  const journal = useJournalStatus()
   const capture = useCapture()
   const detect = useCallDetection(capture)
   const { keyStatus, prefs } = usePrefs()
@@ -158,6 +178,7 @@ export function AppShell() {
 
       <div className="min-w-0 flex-1">
         <RecordingBar capture={capture} onOpen={() => setView('capture')} />
+        {journal && <JournalBar paused={journal.paused} />}
         <main className="px-4 py-8 sm:px-8">
           {recording && (
             <div

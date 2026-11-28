@@ -1,6 +1,7 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
 import { getAgentService, type AgentPort } from '../agent/service.ts'
 import type { ChatProvider } from '../llm/index.ts'
+import type { CallMode } from './events.ts'
 import type { CoreConfig } from '../config.ts'
 import type { Preferences } from '../prefs/schema.ts'
 import type { TtsProvider } from '../tts/provider.ts'
@@ -32,6 +33,8 @@ export interface CallRuntime {
 
 export interface CallSocketData {
   session: CallSession | null
+  /** `journal` only transcribes (ADR 0018). Chosen at connect time with `?mode=`; it cannot change mid-call. */
+  mode?: CallMode
   /** True for a `/call/mic` socket: it only pushes mic frames into the call that is already running. */
   feeder?: boolean
 }
@@ -92,6 +95,13 @@ export function isAllowedOrigin(origin: string | null): boolean {
   return origin === null || ALLOWED_ORIGIN.test(origin)
 }
 
+/** `?mode=` of the `/call` URL: absent means `call`; anything unknown is null (rejected). */
+export function parseCallMode(url: string): CallMode | null {
+  const raw = new URL(url).searchParams.get('mode')
+  if (raw === null || raw === 'call') return 'call'
+  return raw === 'journal' ? 'journal' : null
+}
+
 export function createCallSocket(rt: CallRuntime): {
   upgrade: (
     req: Request,
@@ -121,7 +131,10 @@ export function createCallSocket(rt: CallRuntime): {
         return new Response('forbidden', { status: 403 })
       if (rt.store.current)
         return new Response('a call is already active', { status: 409 })
-      if (server.upgrade(req, { data: { session: null } })) return undefined
+      const mode = parseCallMode(req.url)
+      if (!mode) return new Response('unknown call mode', { status: 400 })
+      if (server.upgrade(req, { data: { session: null, mode } }))
+        return undefined
       return new Response('expected a WebSocket upgrade', { status: 426 })
     },
     websocket: {
@@ -139,7 +152,9 @@ export function createCallSocket(rt: CallRuntime): {
             // Socket already closed; the close handler tears the session down.
           }
         }
-        if (!rt.tts) {
+        const mode = ws.data.mode ?? 'call'
+        // A journal never speaks: it must work with no TTS key and no brain configured.
+        if (mode === 'call' && !rt.tts) {
           send(
             JSON.stringify({
               type: 'error',
@@ -149,11 +164,11 @@ export function createCallSocket(rt: CallRuntime): {
           ws.close(1011, 'tts not configured')
           return
         }
-        rt.tts.warm?.()
+        if (mode === 'call') rt.tts?.warm?.()
         const session = new CallSession({
           stt: rt.stt,
-          llm: rt.llm,
-          tts: rt.tts,
+          mode,
+          ...(mode === 'call' ? { llm: rt.llm, tts: rt.tts ?? undefined } : {}),
           store: rt.store,
           agent: rt.agent,
           out: {
@@ -179,6 +194,9 @@ export function createCallSocket(rt: CallRuntime): {
           else if (control?.type === 'approval')
             session.answerApproval(control.id, control.choice)
           else if (control?.type === 'agent_stop') session.stopAgent()
+          else if (control?.type === 'pause') session.pause()
+          else if (control?.type === 'resume') session.resume()
+          else if (control?.type === 'text') session.addText(control.text)
           return
         }
         session.pushAudio(
