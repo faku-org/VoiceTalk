@@ -11,7 +11,7 @@ import { createChatService, type ChatService } from './chat/index.ts'
 import { Ingester } from './ingest/index.ts'
 import { liveChat } from './call/live.ts'
 import {
-  createChatProvider,
+  createBrainResolver,
   loadLlmConfig,
   normalizeBaseUrl,
   OpenAiCompatChat,
@@ -102,7 +102,12 @@ export function createServices(
     notes,
     llm:
       overrides.chatLlm === undefined
-        ? createChatProvider(llmConfig)
+        ? liveChat(
+            createBrainResolver({
+              env: process.env,
+              prefs: () => getPrefsStore().get(),
+            }),
+          )
         : overrides.chatLlm,
   })
   const codemode = createCodemode({

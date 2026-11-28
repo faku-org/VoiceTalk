@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { AnthropicChat } from './anthropic.ts'
 import { OpenAiCompatChat } from './openai-compat.ts'
 import {
@@ -45,7 +46,7 @@ export function isProviderId(value: string | undefined): value is ProviderId {
 /**
  * Turns the brain preferences into a config. A provider that cannot run (required key missing,
  * custom without an endpoint) degrades to the local one with a warning: a call must never fail to start.
- * Keys come from the environment only.
+ * Keys come from the environment, which the key store keeps current.
  */
 export function resolveBrainConfig(
   brain: BrainPrefs,
@@ -132,11 +133,14 @@ export function normalizeBaseUrl(url: string): string {
 }
 
 /**
- * Cache key of a provider instance: every field that changes what is sent. The key itself is left
- * out on purpose (it comes from the environment and never changes within a process), so this is
- * safe to log.
+ * Cache key of a provider instance: every field that changes what is sent, the API key included.
+ * Keys change while core runs (the key store, ADR 0019), so a provider built with an old or missing key
+ * must not outlive it. The key enters only as a short hash, so this is safe to log.
  */
 export function brainConfigKey(cfg: LlmConfig): string {
+  const keyId = cfg.apiKey
+    ? createHash('sha256').update(cfg.apiKey).digest('hex').slice(0, 12)
+    : ''
   return JSON.stringify([
     cfg.provider,
     cfg.model ?? '',
@@ -144,7 +148,55 @@ export function brainConfigKey(cfg: LlmConfig): string {
     cfg.effort,
     cfg.style,
     cfg.systemPrompt,
+    keyId,
   ])
+}
+
+export interface BrainResolverOptions {
+  env: Env
+  /** Current brain preferences. Absent or throwing = the env-only config. */
+  prefs?: () => { brain: BrainPrefs; llmUrl: string }
+  make?: (cfg: LlmConfig) => ChatProvider
+  log?: (line: string) => void
+}
+
+/**
+ * One resolver for every LLM consumer (call, chat, Discord): preferences and keys are read on each use,
+ * the provider is rebuilt only when `brainConfigKey` changes. A key saved in settings applies without a restart.
+ */
+export function createBrainResolver(
+  opts: BrainResolverOptions,
+): () => ChatProvider {
+  const make = opts.make ?? createChatProvider
+  const log = opts.log ?? (() => {})
+  const envConfig = loadLlmConfig(opts.env)
+  let cachedKey: string | null = null
+  let cached: ChatProvider | null = null
+  const warned = new Set<string>()
+  return () => {
+    let prefs: { brain: BrainPrefs; llmUrl: string } | null = null
+    try {
+      prefs = opts.prefs?.() ?? null
+    } catch {
+      prefs = null
+    }
+    const cfg = prefs
+      ? resolveBrainConfig(prefs.brain, prefs.llmUrl, opts.env)
+      : envConfig
+    if (cfg.warning && !warned.has(cfg.warning)) {
+      warned.add(cfg.warning)
+      log(`[brain] ${cfg.warning}`)
+    }
+    const key = brainConfigKey(cfg)
+    if (cached === null || key !== cachedKey) {
+      cached = make(cfg)
+      cachedKey = key
+      log(
+        `[brain] provider=${cached.name} model=${cfg.model ?? 'default'} effort=${cfg.effort} style=${cfg.style} url=${cfg.baseUrl || 'sdk'}`,
+      )
+    }
+    return cached
+  }
 }
 
 /** Adds the style fragment and the user's instructions to the persona (first system message). */
