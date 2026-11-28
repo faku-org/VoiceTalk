@@ -5,6 +5,8 @@ import {
   CircleCheck,
   CircleX,
   Eye,
+  LoaderCircle,
+  ShieldCheck,
   EyeOff,
   FileUp,
   Monitor,
@@ -23,6 +25,7 @@ import type {
 import { BrandLogo } from '@/app/BrandLogo'
 import { brandOf } from '@/app/brandMarks'
 import { pickFile } from '../filePicker'
+import { useKeyCheck, type KeyCheckState } from '../useKeyCheck'
 
 const KEYS_QUERY = `{ apiKeys { id env source restart } }`
 const SET_MUTATION = `mutation ($id: ApiKeyId!, $value: String) {
@@ -40,25 +43,48 @@ interface KeyInfo {
   brain?: BrainProvider
   /** Voice provider this key makes available. */
   voice?: TtsProvider
+  /** False when the key belongs to the user's own server, which core cannot reach. */
+  checkable: boolean
 }
 
 const KEY_INFO: Record<ApiKeyId, KeyInfo> = {
-  anthropic: { label: 'Anthropic (Claude)', uses: 'Cerebro', brain: 'claude' },
-  openai: { label: 'OpenAI', uses: 'Cerebro', brain: 'openai' },
+  anthropic: {
+    label: 'Anthropic (Claude)',
+    uses: 'Cerebro',
+    brain: 'claude',
+    checkable: true,
+  },
+  openai: {
+    label: 'OpenAI',
+    uses: 'Cerebro',
+    brain: 'openai',
+    checkable: true,
+  },
   xai: {
     label: 'xAI (Grok)',
     uses: 'Cerebro y voz',
     brain: 'xai',
     voice: 'xai',
+    checkable: true,
   },
   custom: {
     label: 'Servidor propio',
     uses: 'Cerebro · opcional',
     brain: 'custom',
+    checkable: false,
   },
-  cartesia: { label: 'Cartesia', uses: 'Voz', voice: 'cartesia' },
-  openrouter: { label: 'OpenRouter', uses: 'Agente' },
-  discord: { label: 'Discord (token del bot)', uses: 'Bot de Discord' },
+  cartesia: {
+    label: 'Cartesia',
+    uses: 'Voz',
+    voice: 'cartesia',
+    checkable: true,
+  },
+  openrouter: { label: 'OpenRouter', uses: 'Agente', checkable: true },
+  discord: {
+    label: 'Discord (token del bot)',
+    uses: 'Bot de Discord',
+    checkable: true,
+  },
 }
 
 const GROUPS: ReadonlyArray<{
@@ -103,6 +129,46 @@ function SourceChip({ source }: { source: ApiKeySource }) {
   )
 }
 
+const CHECK_TONE = {
+  valid: 'text-success',
+  invalid: 'text-danger',
+  unreachable: 'text-muted',
+  unsupported: 'text-muted',
+} as const
+
+/** What the provider said about the key: icon + word, never colour alone. Polite live region. */
+function CheckLine({ state }: { state: KeyCheckState }) {
+  let body: React.ReactNode = null
+  if (state.kind === 'checking') {
+    body = (
+      <span className="inline-flex items-center gap-1.5 text-muted">
+        <LoaderCircle className="size-4" aria-hidden="true" />
+        Comprobando con el proveedor…
+      </span>
+    )
+  } else if (state.kind === 'done') {
+    const Icon =
+      state.verdict === 'valid'
+        ? CircleCheck
+        : state.verdict === 'invalid'
+          ? CircleX
+          : CircleAlert
+    body = (
+      <span
+        className={`inline-flex items-center gap-1.5 ${CHECK_TONE[state.verdict]}`}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        {state.message}
+      </span>
+    )
+  }
+  return (
+    <p aria-live="polite" className="min-h-5 text-meta">
+      {body}
+    </p>
+  )
+}
+
 function KeyCard({
   row,
   busy,
@@ -127,6 +193,7 @@ function KeyCard({
   const [shown, setShown] = useState(false)
   const inputId = `key-${row.id}`
   const empty = value.trim() === ''
+  const check = useKeyCheck(row.id, value)
   const ready = row.source !== 'none'
 
   return (
@@ -194,6 +261,15 @@ function KeyCard({
           <Check className="size-4" aria-hidden="true" />
           Guardar
         </Button>
+        {ready && empty && info.checkable && (
+          <Button
+            onClick={() => void check.checkSaved()}
+            aria-busy={check.state.kind === 'checking'}
+          >
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            Comprobar
+          </Button>
+        )}
         {row.source === 'stored' && (
           <Button onClick={onRemove} aria-busy={busy}>
             <Trash2 className="size-4" aria-hidden="true" />
@@ -201,6 +277,8 @@ function KeyCard({
           </Button>
         )}
       </form>
+
+      <CheckLine state={check.state} />
 
       {(info.brain || info.voice) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -427,7 +505,7 @@ export function KeysArea() {
             aria-labelledby={`keys-${group.title}`}
             className="space-y-3"
           >
-            <div>
+            <div className="label-inset">
               <h3 id={`keys-${group.title}`} className="text-h3 font-semibold">
                 {group.title}
               </h3>

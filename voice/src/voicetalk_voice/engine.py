@@ -17,7 +17,8 @@ import numpy as np
 import torch
 from silero_vad import load_silero_vad
 
-from .backends import SAMPLE_RATE, SttBackend, create_backend
+from .backends import SAMPLE_RATE, CanaryBackend, SttBackend, create_backend
+from .language import DEFAULT_LANGUAGES, fallback_language, is_foreign
 from .vad import SileroDetector
 
 log = logging.getLogger(__name__)
@@ -26,8 +27,18 @@ BackendFactory = Callable[[str], SttBackend]
 
 
 class Engine:
-    def __init__(self, model_id: str, factory: BackendFactory | None = None) -> None:
+    def __init__(
+        self,
+        model_id: str,
+        factory: BackendFactory | None = None,
+        languages: tuple[str, ...] = DEFAULT_LANGUAGES,
+        fallback_factory: Callable[[str], SttBackend] | None = None,
+    ) -> None:
         self.model = model_id
+        self.languages = languages
+        self._fallback_factory = fallback_factory or (lambda lang: CanaryBackend(lang))
+        self._fallback: SttBackend | None = None
+        self._fallback_failed = False
         self._factory: BackendFactory = factory or create_backend
         self._ready = threading.Event()
         self._lock = threading.Lock()
@@ -99,7 +110,27 @@ class Engine:
         backend = self._backend
         if backend is None:
             raise RuntimeError("stt model not loaded")
-        return backend.transcribe(audio)
+        text = backend.transcribe(audio)
+        if not is_foreign(text, self.languages):
+            return text
+        # An auto-detecting backend flipped to a language the user did not allow: decode again forced.
+        log.info("stt: text outside allowed languages %s, re-decoding forced", self.languages)
+        forced = self._forced_backend()
+        if forced is None:
+            return ""
+        retry = forced.transcribe(audio)
+        return "" if is_foreign(retry, self.languages) else retry
+
+    def _forced_backend(self) -> SttBackend | None:
+        if self._fallback is None and not self._fallback_failed:
+            try:
+                backend = self._fallback_factory(fallback_language(self.languages))
+                backend.load()
+                self._fallback = backend
+            except Exception:
+                self._fallback_failed = True
+                log.exception("forced-language fallback failed to load")
+        return self._fallback
 
     def new_detector(self) -> SileroDetector:
         if self._vad_model is None:

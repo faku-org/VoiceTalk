@@ -1,3 +1,4 @@
+import { Select } from '@/app/Select'
 import { useEffect, useState } from 'react'
 import {
   Bookmark,
@@ -133,20 +134,17 @@ function Related({
           <label htmlFor="link-pick" className="sr-only">
             Diario a vincular
           </label>
-          <select
+          <Select
             id="link-pick"
             value={pick}
-            onChange={(e) => setPick(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 text-body-lg text-text"
-          >
-            <option value="">Vincular con otro diario…</option>
-            {candidates.map((j) => (
-              <option key={j.id} value={j.id}>
-                {sessionLabel(j.title, j.startedAt)} ·{' '}
-                {formatStarted(j.startedAt)}
-              </option>
-            ))}
-          </select>
+            onChange={setPick}
+            placeholder="Vincular con otro diario…"
+            className="flex-1"
+            options={candidates.map((j) => ({
+              value: j.id,
+              label: `${sessionLabel(j.title, j.startedAt)} · ${formatStarted(j.startedAt)}`,
+            }))}
+          />
           <button
             type="button"
             disabled={!pick}

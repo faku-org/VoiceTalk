@@ -1,5 +1,7 @@
 import { GraphQLError } from 'graphql'
+import { checkKey, type KeyCheck } from './validate.ts'
 import {
+  KEY_CATALOG,
   KEY_IDS,
   KeyError,
   getKeyStore,
@@ -58,6 +60,19 @@ export function registerApiKeys(builder: AnyBuilder): void {
       }),
     })
 
+  const VerdictEnum = builder.enumType('ApiKeyVerdict', {
+    values: ['valid', 'invalid', 'unreachable', 'unsupported'] as const,
+  })
+  const KeyCheckRef = builder.objectRef<KeyCheck>('ApiKeyCheck').implement({
+    fields: (t) => ({
+      verdict: t.field({
+        type: VerdictEnum,
+        resolve: (c: KeyCheck) => c.verdict,
+      }),
+      message: t.exposeString('message'),
+    }),
+  })
+
   builder.queryFields((t) => ({
     apiKeys: t.field({
       type: [ApiKey],
@@ -66,6 +81,19 @@ export function registerApiKeys(builder: AnyBuilder): void {
   }))
 
   builder.mutationFields((t) => ({
+    // Checks a key with its provider without saving it. Without `value` the key in use is checked.
+    validateApiKey: t.field({
+      type: KeyCheckRef,
+      args: {
+        id: t.arg({ type: KeyIdEnum, required: true }),
+        value: t.arg.string(),
+      },
+      resolve: (_root: unknown, args: { id: KeyId; value?: string | null }) => {
+        const env = KEY_CATALOG.find((k) => k.id === args.id)!.env
+        const key = args.value ?? process.env[env] ?? ''
+        return checkKey(args.id, key)
+      },
+    }),
     setApiKey: t.field({
       type: [ApiKey],
       args: {

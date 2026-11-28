@@ -1,8 +1,6 @@
 import {
-  brainConfigKey,
+  createBrainResolver,
   createChatProvider,
-  loadLlmConfig,
-  resolveBrainConfig,
   type LlmConfig,
 } from '../llm/config.ts'
 import type { ChatMessage, ChatOptions, ChatProvider } from '../llm/provider.ts'
@@ -69,7 +67,6 @@ export function createLiveProviders(opts: LiveProvidersOptions): LiveProviders {
   const keyFor = (provider: TtsProviderId): string | undefined =>
     ttsKeysFromEnv(opts.env)[provider] ?? startupKeys[provider]
   const log = opts.log ?? (() => {})
-  const envConfig = loadLlmConfig(opts.env)
 
   const readPrefs = (): LivePrefs | null => {
     try {
@@ -79,30 +76,12 @@ export function createLiveProviders(opts: LiveProvidersOptions): LiveProviders {
     }
   }
 
-  let llmKey: string | null = null
-  let llmCached: ChatProvider | null = null
-  const warned = new Set<string>()
-
-  function currentLlm(): ChatProvider {
-    const prefs = readPrefs()
-    const cfg: LlmConfig = prefs
-      ? resolveBrainConfig(prefs.brain, prefs.llmUrl, opts.env)
-      : envConfig
-    if (cfg.warning && !warned.has(cfg.warning)) {
-      warned.add(cfg.warning)
-      log(`[call] ${cfg.warning}`)
-    }
-    // Full config: a change to the model, effort, style or prompt also rebuilds the provider.
-    const key = brainConfigKey(cfg)
-    if (llmCached === null || key !== llmKey) {
-      llmCached = makeLlm(cfg)
-      llmKey = key
-      log(
-        `[call] brain=${llmCached.name} model=${cfg.model ?? 'default'} effort=${cfg.effort} style=${cfg.style} url=${cfg.baseUrl || 'sdk'}`,
-      )
-    }
-    return llmCached
-  }
+  const currentLlm = createBrainResolver({
+    env: opts.env,
+    prefs: opts.prefs,
+    make: makeLlm,
+    log,
+  })
 
   let ttsKey: string | null = null
   let ttsCached: WarmableTts | null = null

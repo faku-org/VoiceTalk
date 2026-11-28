@@ -1,3 +1,4 @@
+import { Select } from '@/app/Select'
 import { useEffect, useState } from 'react'
 import {
   CircleDot,
@@ -5,7 +6,7 @@ import {
   LoaderCircle,
   TriangleAlert,
 } from 'lucide-react'
-import { Button, SectionTitle, Switch, inputClass } from '@/app/ui'
+import { Button, SectionTitle, Switch } from '@/app/ui'
 import {
   fetchDiscordGuilds,
   joinDiscord,
@@ -87,36 +88,36 @@ function Picker({
 
   return (
     <div className="flex max-w-md flex-col gap-4">
-      <label className="flex flex-col gap-1.5 text-body font-medium">
-        Servidor
-        <select
-          className={inputClass}
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="discord-guild"
+          className="label-inset text-body font-medium"
+        >
+          Servidor
+        </label>
+        <Select
+          id="discord-guild"
           value={guildId}
-          onChange={(e) => setGuildId(e.target.value)}
+          onChange={setGuildId}
           disabled={!guilds}
+          options={(guilds ?? []).map((g) => ({ value: g.id, label: g.name }))}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="discord-channel"
+          className="label-inset text-body font-medium"
         >
-          {(guilds ?? []).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1.5 text-body font-medium">
-        Canal de voz
-        <select
-          className={inputClass}
+          Canal de voz
+        </label>
+        <Select
+          id="discord-channel"
           value={channel}
-          onChange={(e) => setChannelId(e.target.value)}
+          onChange={setChannelId}
           disabled={channels.length === 0}
-        >
-          {channels.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={channels.map((c) => ({ value: c.id, label: c.name }))}
+        />
+      </div>
       <div className="flex items-center justify-between gap-4">
         <div>
           <p id="discord-talk-new" className="text-body-lg font-medium">

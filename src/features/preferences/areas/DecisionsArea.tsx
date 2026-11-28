@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Field, SectionTitle, inputClass } from '@/app/ui'
+import { Slider } from '@/app/Slider'
 import { useLoadedPrefs } from '@/app/prefsContext'
 import { SaveBar } from '../SaveBar'
 import { useAreaSave } from '../useAreaSave'
 import { collect, validateEndOfTurn, validateUnit } from '../validation'
 
-function Slider({
+function LabelledSlider({
   id,
   label,
   hint,
@@ -19,18 +20,22 @@ function Slider({
   onChange: (next: number) => void
 }) {
   return (
-    <Field label={label} htmlFor={id} hint={hint}>
+    <div className="max-w-md space-y-1.5">
+      <label
+        id={`${id}-label`}
+        htmlFor={id}
+        className="block text-body-lg font-medium"
+      >
+        {label}
+      </label>
       <div className="flex items-center gap-3">
-        <input
+        <Slider
           id={id}
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={onChange}
+          aria-labelledby={`${id}-label`}
           aria-describedby={`${id}-hint`}
-          className="h-10 min-w-0 flex-1 accent-(--accent)"
+          className="flex-1"
         />
         <output
           htmlFor={id}
@@ -39,7 +44,10 @@ function Slider({
           {value.toFixed(2)}
         </output>
       </div>
-    </Field>
+      <p id={`${id}-hint`} className="text-meta text-muted">
+        {hint}
+      </p>
+    </div>
   )
 }
 
@@ -79,7 +87,7 @@ export function DecisionsArea() {
         description="Cuándo el asistente escucha, espera y responde."
       />
 
-      <Slider
+      <LabelledSlider
         id="respond"
         label="Confianza para responder"
         hint="Más alto: responde solo cuando está muy seguro de que le hablas."
@@ -89,7 +97,7 @@ export function DecisionsArea() {
           dirty()
         }}
       />
-      <Slider
+      <LabelledSlider
         id="vad"
         label="Sensibilidad de voz"
         hint="Más alto: detecta voz más baja, pero también más ruido."

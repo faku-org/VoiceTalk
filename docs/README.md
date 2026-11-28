@@ -49,6 +49,8 @@ Setup, environment variables, icons, signing key, GitHub secrets and releases: [
 ## Fixes batches
 
 - [2026-11-28 (v0.24.1)](fixes-2026-11-28-v0.24.1/README.md): open-issue triage (evidence for the v0.23.0 batch), react-doctor debt (prefs retry, fetch status, `usePoll`, parallel core loops).
+- [2026-11-28 (v0.24.0)](fixes-2026-11-28-v0.24.0/README.md): shared Segmented/Select/Slider/ColorPicker primitives, tablists that hug their content, sliding markers without loading flash, glass settings nav, balanced brand marks, Hermes profile list, API key validation, autosave.
+- [2026-11-28 (v0.23.1)](fixes-2026-11-28-v0.23.1/README.md): STT language guard, call 401 (stale key in the provider cache), Call screen aligned with the journal design system.
 - [2026-11-28 (v0.23.0)](fixes-2026-11-28-v0.23.0/README.md): live words, correct/mark by selection, structured review with visuals, Ether gaze, capture icons, fixed composer with `@`/attachments/dictation, brand logos, endpoint and style tests, restart services, narrower fields.
 - [2026-11-27 (v0.22.0)](fixes-2026-11-27-v0.22.0/README.md): journal dictation fixes (glued words, quiet speech, own vocabulary), journal screen redone (Murmur effect, click to correct), review after recording, Diarios library, search, links.
 - [2026-11-27 (v0.21.0)](fixes-2026-11-27-v0.21.0/README.md): central keys, settings sections and full width, frameless window, gradient blur, hideable sidebar, shortcuts, accent theming, journal dictation card.

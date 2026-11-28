@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, Phone } from 'lucide-react'
 import { usePrefs } from '@/app/prefsContext'
 import type { CallMode } from '@/app/prefsTypes'
+import { SessionStatus } from '@/app/ui'
 import { formatClock } from '@/features/capture/protocol'
 import { SHORTCUT_EVENT, shortcutBus, type ShortcutId } from '@/lib/shortcuts'
 import { CallConversation } from '@/features/chat'
@@ -11,6 +12,7 @@ import { useAfter, useElapsedSeconds, useMediaQuery } from './call-hooks'
 import { CallControls, StartNote } from './CallControls'
 import { EtherOrb } from './EtherOrb'
 import { setJournalStatus } from './journalStatus'
+import { Swap } from '@/app/Swap'
 import { modeHint } from './modes'
 import { ModePicker } from './ModePicker'
 import {
@@ -56,7 +58,7 @@ function CallNotices({
       {error && (
         <p
           role="alert"
-          className="flex max-w-sm items-start gap-2 text-left text-sm text-danger"
+          className="flex max-w-sm items-start gap-2 text-left text-body text-danger"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {error}
@@ -87,7 +89,7 @@ function ConversationPane({
         onStop={onStopAgent}
       />
       {view.latency && (
-        <p className="mt-4 font-mono text-xs text-text-muted tabular-nums">
+        <p className="mt-4 font-mono text-mono text-muted tabular-nums">
           Último turno: {Math.round(view.latency.latency.totalMs)} ms hasta el
           primer audio
         </p>
@@ -250,7 +252,9 @@ export function CallScreen({
       {!inCall && (
         <div className="mt-4 space-y-2">
           <ModePicker value={chosen} onChange={pick} />
-          <p className="text-meta text-muted">{modeHint(chosen)}</p>
+          <Swap id={chosen}>
+            <p className="text-meta text-muted">{modeHint(chosen)}</p>
+          </Swap>
         </div>
       )}
 
@@ -273,9 +277,7 @@ export function CallScreen({
             stage={stage}
             levels={levels}
           />
-          <p role="status" className="text-body-lg font-medium">
-            {word}
-          </p>
+          <SessionStatus icon={Phone} word={word} />
           {view.phase === 'active' && (
             <p className="display tabular-nums" aria-label="Duración">
               {formatClock(seconds)}

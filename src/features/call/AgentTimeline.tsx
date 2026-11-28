@@ -103,7 +103,7 @@ function StepRow({
 
   return (
     <li
-      className={`rounded-control px-3 py-2 ${
+      className={`rounded-card px-3 py-2 ${
         waiting ? 'border border-review bg-surface' : ''
       }`}
     >

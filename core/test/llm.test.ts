@@ -485,7 +485,7 @@ describe('preset adapters (fake fetch)', () => {
     expect(seen[1]?.length).toBe(2)
   })
 
-  test('brainConfigKey changes with every field except the key', () => {
+  test('brainConfigKey changes with every field, key included, and never holds the key', () => {
     const base = resolveBrainConfig(brain({ provider: 'openai' }), '', env)
     const k = brainConfigKey(base)
     for (const next of [
@@ -503,8 +503,9 @@ describe('preset adapters (fake fetch)', () => {
     const otherKey = resolveBrainConfig(brain({ provider: 'openai' }), '', {
       OPENAI_API_KEY: 'another',
     })
-    expect(brainConfigKey(otherKey)).toBe(k)
+    expect(brainConfigKey(otherKey)).not.toBe(k)
     expect(k).not.toContain('sk-openai-test')
+    expect(brainConfigKey(otherKey)).not.toContain('another')
   })
 
   test('prompt extra: detallado replaces the word limit, blank custom prompt adds nothing', () => {
