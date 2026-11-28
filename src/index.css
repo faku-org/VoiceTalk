@@ -172,3 +172,23 @@ body {
     }
   }
 }
+
+/* A heading or legend sitting over a rounded card: starts where the corner curve ends (--label-inset). */
+@utility label-inset {
+  margin-inline-start: var(--label-inset);
+}
+
+/*
+ * Frosted surface for controls that float over scrolling content (settings nav, bars): an opaque-enough
+ * `surface` tint plus a backdrop blur. Plain `surface` when the user asked for reduced transparency.
+ */
+@utility glass {
+  background-color: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -15,13 +15,11 @@ export function BrandLogo({
       fill="currentColor"
       aria-hidden="true"
       focusable="false"
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 overflow-visible ${className}`}
     >
-      <g transform={mark.transform}>
-        {mark.paths.map((d) => (
-          <path key={d.slice(0, 24)} d={d} />
-        ))}
-      </g>
+      {mark.paths.map((d) => (
+        <path key={d.slice(0, 24)} d={d} />
+      ))}
     </svg>
   )
 }

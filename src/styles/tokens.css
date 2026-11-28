@@ -44,6 +44,8 @@
   --dock: 400px;
   --titlebar: 40px; /* in-app title bar (frameless window) */
   --r-full: 9999px;
+  /* A label above a rounded card starts where the card's corner curve ends (radius + 4 px = 20 px). */
+  --label-inset: calc(var(--r-card) + 4px);
   --dur-view: 200ms; /* view fade: stays on under reduced motion (opacity only); the kit zeroes the other durations */
 
   /* Display = view titles and headers. Chat = what was said. UI = everything else (kit --font-ui). */
