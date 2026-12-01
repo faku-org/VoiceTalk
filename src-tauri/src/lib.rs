@@ -1,8 +1,10 @@
 pub mod capture;
 mod hermes;
+mod procs;
 mod sidecar;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use capture::detect_win::{capture_detect_config, DetectManager};
 use capture::{
@@ -10,6 +12,7 @@ use capture::{
     native_mic_stop, CaptureManager, NativeMicManager,
 };
 use hermes::{HermesStatus, HermesSupervisor};
+use procs::Registry;
 use sidecar::{Status, Supervisor, Which};
 use tauri::{Manager, RunEvent, State};
 
@@ -89,8 +92,11 @@ pub fn run() {
             native_mic_stop
         ])
         .setup(|app| {
-            app.manage(Supervisor::start(repo_root()));
-            app.manage(HermesSupervisor::default());
+            // Pids of everything the shell starts (ADR 0022): the next start kills what a crash left behind.
+            let registry_path = app.path().app_local_data_dir().ok().map(|dir| dir.join("sidecars.json"));
+            let registry = Arc::new(Registry::new(registry_path));
+            app.manage(Supervisor::start(repo_root(), Arc::clone(&registry)));
+            app.manage(HermesSupervisor::new(registry));
             app.manage(CaptureManager::default());
             let detect = DetectManager::default();
             detect.spawn(app.handle().clone());

@@ -1,6 +1,6 @@
 [package]
 name = "voicetalk"
-version = "0.24.1"
+version = "0.24.2"
 description = "VoiceTalk desktop shell (Tauri v2): supervises core (Bun) and voice (Python) sidecars"
 authors = ["Faku"]
 edition = "2021"
@@ -41,5 +41,8 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell",
   "Win32_Storage_FileSystem",
   "Win32_Graphics_Gdi",
+  # Sidecar lifetime (ADR 0022): Job Object with KILL_ON_JOB_CLOSE.
+  "Win32_System_JobObjects",
+  "Win32_Security",
 ] }
 png = { version = "0.18", default-features = false }

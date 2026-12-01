@@ -19,14 +19,13 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use crate::sidecar::{kill_tree, probe_health_path};
+use crate::procs::{Group, Registry};
+use crate::sidecar::{probe_health_path, stop_run};
 
 /// Hermes takes a while on first start (it loads skills and the model config).
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(90);
 const POLL_INTERVAL: Duration = Duration::from_millis(1000);
 
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -56,22 +55,34 @@ struct Inner {
     status: HermesStatus,
     /// Root pid of the gateway THIS shell started. The only process `shutdown` will ever kill.
     pid: Option<u32>,
+    /// Job Object of that gateway (ADR 0022): it dies with the shell, however the shell ends.
+    group: Option<Arc<Group>>,
     /// Bumped on every `ensure`/`shutdown` so a stale watcher stops touching the state.
     generation: u64,
 }
 
 pub struct HermesSupervisor {
     inner: Arc<Mutex<Inner>>,
+    registry: Arc<Registry>,
 }
 
 impl Default for HermesSupervisor {
     fn default() -> Self {
+        HermesSupervisor::new(Arc::new(Registry::new(None)))
+    }
+}
+
+impl HermesSupervisor {
+    /// `registry` is the shell's process registry, shared with the sidecars (owner `hermes`).
+    pub fn new(registry: Arc<Registry>) -> Self {
         HermesSupervisor {
             inner: Arc::new(Mutex::new(Inner {
                 status: HermesStatus { state: HermesState::Off, port: 0, detail: None },
                 pid: None,
+                group: None,
                 generation: 0,
             })),
+            registry,
         }
     }
 }
@@ -206,12 +217,19 @@ impl HermesSupervisor {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
-        let child = match cmd.spawn() {
+        let group = Group::new().map(Arc::new);
+        let spawned = match &group {
+            Some(group) => group.spawn(&mut cmd),
+            None => {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    cmd.creation_flags(crate::procs::CREATE_NO_WINDOW);
+                }
+                cmd.spawn()
+            }
+        };
+        let child = match spawned {
             Ok(c) => c,
             Err(e) => {
                 return Ok(self.set(
@@ -226,7 +244,9 @@ impl HermesSupervisor {
         {
             let mut guard = lock(&self.inner);
             guard.pid = Some(child.id());
+            guard.group = group;
         }
+        self.registry.record("hermes", &[child.id()]);
         let status = self.set(generation, HermesState::Starting, port, None);
         self.watch(generation, child, port);
         Ok(status)
@@ -244,10 +264,15 @@ impl HermesSupervisor {
     }
 
     fn stop_owned(&self) {
-        let pid = lock(&self.inner).pid.take();
+        let (pid, group) = {
+            let mut guard = lock(&self.inner);
+            (guard.pid.take(), guard.group.take())
+        };
         if let Some(pid) = pid {
             println!("[hermes] deteniendo el gateway propio (pid {pid})");
-            kill_tree(pid);
+        }
+        if pid.is_some() || group.is_some() {
+            stop_run("hermes", pid, group, &self.registry);
         }
     }
 
@@ -262,6 +287,7 @@ impl HermesSupervisor {
 
     fn watch(&self, generation: u64, mut child: Child, port: u16) {
         let inner = Arc::clone(&self.inner);
+        let registry = Arc::clone(&self.registry);
         thread::spawn(move || {
             let started = Instant::now();
             loop {
@@ -279,9 +305,19 @@ impl HermesSupervisor {
                         guard.pid = None;
                         guard.status =
                             HermesStatus { state: HermesState::Down, port, detail: Some(reason) };
+                        let group = guard.group.take();
+                        drop(guard);
+                        stop_run("hermes", None, group, &registry);
                         return;
                     }
-                    Ok(None) => {}
+                    Ok(None) => {
+                        if let Some(group) = &guard.group {
+                            let pids = group.pids();
+                            if !pids.is_empty() {
+                                registry.record("hermes", &pids);
+                            }
+                        }
+                    }
                     Err(err) => {
                         guard.status = HermesStatus {
                             state: HermesState::Down,
