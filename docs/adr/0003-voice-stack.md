@@ -33,6 +33,11 @@ Time to first audio over WebSocket streaming is not measured yet.
 | LFM3-Audio-2B Q8_0                                              | 4 SAPI utterances           | 130-235 ms each    | mean WER 7.3%                                  |
 | LFM3-Omni-2B Q8_0                                               | 4 SAPI utterances           | 134-241 ms each    | mean WER 11.5%                                 |
 
+| Cohere Transcribe 2 (2B, bf16, CUDA, `clean`, `es`) | 4 SAPI utterances + ref (3-10 s) | 0.7-2.4 s each, 69 s load (first download) | mean WER 5.6%. "Facu" for "Faku", "Cuéntame" for "Contame". 4.04 GiB VRAM |
+| Cohere Transcribe 2 Nano (450M, bf16, CUDA, `clean`, `es`) | same 5 utterances | 0.4-1.3 s each, 27 s load | mean WER 0.0%. 0.90 GiB VRAM |
+
+Cohere runs are `spikes/stt/stt_cohere.py` on transformers git main (HF eager, greedy, no compile). Latency includes feature extraction and decoding, and is 3-5x slower than LFM3-Audio on the same clips. SAPI audio is synthetic and clean, so the 0.0% says little: it still needs the real 28 s recording to compare against Fluid Speech Pro.
+
 Published FLEURS Spanish WER: Fluid Speech Pro 2.66, Parakeet TDT v3 3.22, Phonon-2.5 4.80. Underdog Bark 3.0 Pro is English only and non-commercial.
 
 ## LFM text side (llama.cpp Vulkan b12314, `bun spikes/lfm/bench.ts`)
