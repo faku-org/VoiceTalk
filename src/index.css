@@ -1,113 +1,194 @@
 @import 'tailwindcss';
+@import '@wefaber/tokens/themes/azul.css';
+@import '@wefaber/tokens/theme.css';
+/* Bundled fonts (offline desktop app, no CDN). Both are SIL OFL 1.1; see DESIGN.md. */
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource/averia-serif-libre/latin-400.css';
+@import '@fontsource/averia-serif-libre/latin-400-italic.css';
+@import './styles/tokens.css';
 
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+/*
+ * Aliases for the first-skeleton token names (canvas / text-muted / hairline),
+ * so screens written before the move to @wefaber/tokens keep rendering.
+ * New code uses the house roles: bg, surface, border, muted.
+ */
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-text-muted: var(--text-muted);
+  --color-hairline: var(--border);
+}
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+@layer base {
+  /* View titles and headers use the display voice; everything else stays on the UI stack. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
+  p {
+    text-wrap: pretty;
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
+html,
+body,
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  min-height: 100dvh;
 }
 
 body {
   margin: 0;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/*
+ * No scrollbars: the window is frameless and calm, content still scrolls (wheel, touch, keys).
+ * `scrollbar-width` covers WebView2; the pseudo-element covers older engines.
+ */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+/*
+ * Gradient blur: a bar that content scrolls under. Five layers of growing blur, each masked to a
+ * shorter band from the edge, so the blur fades in instead of ending on a line. The tint keeps text
+ * legible. Put it inside a positioned bar: it covers the bar plus `--gb-extend` below (or above) it.
+ */
+.gblur {
+  --gb-extend: 20px;
+  --gb-tint: var(--bg);
+  position: absolute;
+  inset-inline: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.gblur-top {
+  top: 0;
+  height: calc(100% + var(--gb-extend));
+  --gb-dir: to bottom;
+}
+.gblur-bottom {
+  bottom: 0;
+  height: calc(100% + var(--gb-extend));
+  --gb-dir: to top;
+}
+.gblur::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    var(--gb-dir),
+    color-mix(in srgb, var(--gb-tint) 88%, transparent) 0%,
+    color-mix(in srgb, var(--gb-tint) 55%, transparent) 55%,
+    transparent 100%
+  );
+}
+.gblur > i {
+  position: absolute;
+  inset: 0;
+}
+.gblur > i:nth-child(1) {
+  backdrop-filter: blur(1px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 30%,
+    transparent 100%
+  );
+}
+.gblur > i:nth-child(2) {
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 25%,
+    transparent 80%
+  );
+}
+.gblur > i:nth-child(3) {
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 25%,
+    transparent 62%
+  );
+}
+.gblur > i:nth-child(4) {
+  backdrop-filter: blur(8px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 20%,
+    transparent 46%
+  );
+}
+.gblur > i:nth-child(5) {
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(
+    var(--gb-dir),
+    #000 0%,
+    #000 10%,
+    transparent 30%
+  );
+}
+@media (prefers-reduced-transparency: reduce) {
+  .gblur > i {
+    display: none;
+  }
+  .gblur::before {
+    background: linear-gradient(
+      var(--gb-dir),
+      var(--gb-tint) 0%,
+      var(--gb-tint) 70%,
+      transparent 100%
+    );
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+
+/*
+ * Dictation (journal): the page sits on a mound of dots that VoiceMound draws on a canvas. The words of the
+ * newest line rise into place out of a blur, one after another, as pieces from the mound settle on them.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .word-rise {
+    animation: word-rise 420ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+  @keyframes word-rise {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(0.7em);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
   }
 }
-p {
-  margin: 0;
+
+/* A heading or legend sitting over a rounded card: starts where the corner curve ends (--label-inset). */
+@utility label-inset {
+  margin-inline-start: var(--label-inset);
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/*
+ * Frosted surface for controls that float over scrolling content (settings nav, bars): an opaque-enough
+ * `surface` tint plus a backdrop blur. Plain `surface` when the user asked for reduced transparency.
+ */
+@utility glass {
+  background-color: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
