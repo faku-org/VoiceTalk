@@ -1,7 +1,7 @@
 {
   "name": "voicetalk",
   "private": true,
-  "version": "0.24.2",
+  "version": "0.25.0",
   "type": "module",
   "workspaces": [
     "core"
@@ -28,7 +28,7 @@
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "@wefaber/orb": "^0.2.0",
+    "@wefaber/orb": "^0.9.0",
     "@wefaber/tokens": "^0.2.1",
     "animejs": "^4.5.0",
     "lucide-react": "^1.72.0",
@@ -48,6 +48,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "@webgpu/types": "^0.1.74",
     "babel-plugin-react-compiler": "^1.0.0",
     "oxfmt": "^0.78.0",
     "oxlint": "^1.90.0",

@@ -11,7 +11,7 @@
         "@tauri-apps/plugin-dialog": "^2.8.4",
         "@tauri-apps/plugin-process": "^2.4.0",
         "@tauri-apps/plugin-updater": "^2.14.1",
-        "@wefaber/orb": "^0.2.0",
+        "@wefaber/orb": "^0.9.0",
         "@wefaber/tokens": "^0.2.1",
         "animejs": "^4.5.0",
         "lucide-react": "^1.72.0",
@@ -31,6 +31,7 @@
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.2",
+        "@webgpu/types": "^0.1.74",
         "babel-plugin-react-compiler": "^1.0.0",
         "oxfmt": "^0.78.0",
         "oxlint": "^1.90.0",
@@ -467,13 +468,15 @@
 
     "@voicetalk/core": ["@voicetalk/core@workspace:core"],
 
+    "@webgpu/types": ["@webgpu/types@0.1.74", "", {}, "sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA=="],
+
     "@wefaber/codemode": ["@wefaber/codemode@0.4.0", "", { "dependencies": { "@sinclair/typebox": "^0.34.52" }, "bin": { "wcm": "src/bin.ts" } }, "sha512-zIUm5Rr+JqfmpYrxrecEe9Lg7hex1YUAOZe+NE3khvstbt8jTNnaNldVnY+CWCWRw5LKTs8DXCUW8krZjmc00w=="],
 
     "@wefaber/codemode-sandbox-quickjs": ["@wefaber/codemode-sandbox-quickjs@0.4.0", "", { "dependencies": { "@wefaber/codemode": "0.3.1", "quickjs-emscripten": "^0.32.0" } }, "sha512-i329jZIn//dxZ4f+PI+lrxvLdwHHW/LWSL8p3S1QGFSLhXqWuFySjoWbuuFS5+kuh9WyWmEu5N5287wL5tSbig=="],
 
     "@wefaber/embed": ["@wefaber/embed@0.1.1", "", {}, "sha512-1n/KzxRHSq23shdXk327tpwZpiJ+lIClKQWKImlVSPl0rhp9JTsCbMDMEXhj5RV4l2PdLxvCP8ChE03s9YmVEQ=="],
 
-    "@wefaber/orb": ["@wefaber/orb@0.2.0", "", { "peerDependencies": { "animejs": "^4.5.0", "react": "^19.0.0" } }, "sha512-I9UfwwzZK+xBwNyxBnBr4GukG3uZNEDiBduKK6Duj3DDiBddqBaoZJvVNhZ9/27PqNaGpjd4XmkP5gnwo+XlqA=="],
+    "@wefaber/orb": ["@wefaber/orb@0.9.0", "", { "peerDependencies": { "animejs": "^4.5.0", "react": "^19.0.0" } }, "sha512-vuP5kBQZw/6ppDnPzy0C6FmA8CJ3+rnLqv+3Q+SvFIcL5AdQHjhrRRX7mj2z3XYnmNdxhZQcqWb0MjHPDlVzZQ=="],
 
     "@wefaber/tokens": ["@wefaber/tokens@0.2.1", "", { "peerDependencies": { "tailwindcss": "^4.1.0" } }, "sha512-M8bRoK333prSxKbaVp8U/VVjFSPOunMISEzg/tOZar9/lxgfWnmQgguPnBULSo7Qo07rYRfkNyWG5aE2bFNLWA=="],
 

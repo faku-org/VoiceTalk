@@ -124,9 +124,9 @@ Never mix: a button is never serif, a transcript turn is never Bricolage.
 
 ## Ether
 
-Ether is the character from `@wefaber/orb/rig` (0.2.0+): a dotted sphere with eyes and a 3D ring, driven by a rig. The call screen consumes it through `src/features/call/EtherOrb.tsx` (call state → rig state, mic/playback level → `body.listen`/`body.speak`).
+Ether is the character from `@wefaber/orb/rig` (0.9.0+), rendered with the v2 **mesh body** (`variant="mesh"`, `meshPalette="ether"`): a soft orb with eyes and orbiting satellites, no ring (WebGPU with a Canvas2D fallback). The call screen consumes it through `src/features/call/EtherOrb.tsx` (call state → rig state, mic/playback level → `body.listen`/`body.speak`).
 
-- **State** (`setState`) belongs to the call: `idle`, `listening`, `thinking`, `speaking`, plus `working` (computer use), `attention` (approval needed), `error`, `offline` (sidecar or model missing), `resting` (app idle for long). The ring carries it; the state is always written next to her.
+- **State** (`setState`) belongs to the call: `idle`, `listening`, `thinking`, `speaking`, plus `working` (computer use), `attention` (approval needed), `error`, `offline` (sidecar or model missing), `resting` (app idle for long). The mesh field carries it (colour, flow, satellites), not a ring; the state is always written next to her.
 - **Mood** (`setMood`) is rare and lasting: only neutral, happy, curious, focused, tired. The other six (surprised, sad, mischievous, proud, shy, bored) stay out. **Reactions** (`react`) are one-shot: nod, done, think, flash, hop. No spin, laugh or excited.
 - Voice: mic level feeds `body.listen`, playback feeds `body.speak`. Barge-in switches `speaking` to `listening` at once.
 - One Ether per screen, `awake` mode, fixed in place (`motion.x/y` fixed in the call screen; no `afk` wandering, no `sleep` during a call). She reflects the agent, never data loading. Never a spinner. Sound off by default.

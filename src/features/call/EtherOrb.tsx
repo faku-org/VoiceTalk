@@ -27,9 +27,9 @@ import {
 } from './ether-state'
 import type { CallLevels, CallPhase } from './use-call'
 
-// The body is `size` px wide. The ring reaches ~2.5 body radii (radius up to 1.9 + pulse, voice and joy + sway),
-// so the canvas is 2.6 radii wide per side; a smaller one cut the ring off during the big reactions.
-const CANVAS_PER_BODY = 2.6
+// The body is `size` px wide. The mesh body has no ring: its satellites reach ~1.65 body radii, so the canvas is
+// 2 body diameters wide (2 radii per side), leaving headroom for reactions, goo and the startup intro.
+const CANVAS_PER_BODY = 2.0
 // Footprint in the layout, as a share of the body: the canvas overflows it, centred, and never takes space.
 const STAGE_PER_BODY = 1.6
 // Pointer travel before a press becomes a drag (a plain click still pokes her).
@@ -171,7 +171,6 @@ export function EtherOrb({
     const p = phys.current
     const dt = Math.min(0.032, (now - p.t) / 1000 || 0.016)
     p.t = now
-    const before = { x: p.x, y: p.y }
     // Damped spring (damping ratio ~0.7): follows the target, overshoots a touch on the way home.
     const k = SPRING_K
     const c = 2 * SPRING_ZETA * Math.sqrt(k)
@@ -183,11 +182,6 @@ export function EtherOrb({
     }
     const el = slot.current
     if (el) el.style.transform = `translate(${p.x}px, ${p.y}px)`
-    // The ring keeps its momentum: tell the rig the body moved (it expects body radii; y grows downwards).
-    const R = size / 2
-    const follow = ether.out.ring.follow
-    ether.ringLag.x -= ((p.x - before.x) / R) * follow
-    ether.ringLag.y -= ((p.y - before.y) / R) * follow
     const at = Math.hypot(p.tx - p.x, p.ty - p.y)
     const speed = Math.hypot(p.vx, p.vy)
     if (press.current || at > 0.3 || speed > 3) {
@@ -291,10 +285,13 @@ export function EtherOrb({
         }`}
       >
         <EtherStage
+          variant="mesh"
           ether={ether}
           width={canvas}
           height={canvas}
           size={size}
+          meshPalette="ether"
+          sound={false}
           onFrame={feed}
           label={etherLabel(word)}
         />
