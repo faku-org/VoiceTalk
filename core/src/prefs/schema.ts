@@ -94,12 +94,22 @@ const ttsShape = z.object({
   voices: z.object({
     cartesia: voiceIdShape,
     xai: voiceIdShape,
+    caramel: voiceIdShape,
   }),
 })
 
 const onboardingShape = z.object({
   version: z.number().int().min(1),
   completedAt: z.iso.datetime(),
+})
+
+const decisionShape = z.object({
+  /** Model that decides notes/recall from the transcript. Independent of the voice brain. */
+  provider: z.enum(PROVIDERS),
+  /** Model id. Empty = the preset default. */
+  model: z.string().trim().max(120),
+  /** Endpoint for Ollama, local servers and custom. Empty = the preset default. */
+  baseUrl: z.union([z.literal(''), httpUrl]),
 })
 
 const brainShape = z.object({
@@ -150,6 +160,7 @@ export type VocabularyTerm = z.infer<typeof vocabularyTermShape>
 
 const shape = z.object({
   brain: brainShape,
+  decision: decisionShape,
   agent: agentShape,
   llmUrl: httpUrl,
   tts: ttsShape,
@@ -175,6 +186,7 @@ export type Preferences = z.infer<typeof shape>
 export const patchSchema = shape
   .extend({
     brain: brainShape.partial(),
+    decision: decisionShape.partial(),
     agent: agentShape.partial(),
     thresholds: thresholdsShape.partial(),
     location: locationShape.partial(),
@@ -186,6 +198,7 @@ export type PreferencesPatch = z.infer<typeof patchSchema>
 
 export const DEFAULT_PREFERENCES: Preferences = {
   brain: DEFAULT_BRAIN,
+  decision: { provider: 'local', model: '', baseUrl: '' },
   agent: {
     enabled: false,
     provider: DEFAULT_AGENT_PROVIDER,
@@ -220,13 +233,23 @@ export function mergePreferences(
     Object.fromEntries(
       Object.entries(value).filter(([, v]) => v !== undefined),
     ) as Partial<T>
-  const { brain, agent, thresholds, location, capture, tts, ...rest } = patch
+  const {
+    brain,
+    decision,
+    agent,
+    thresholds,
+    location,
+    capture,
+    tts,
+    ...rest
+  } = patch
   const { detect, ...captureRest } = capture ?? {}
   const { voices, ...ttsRest } = tts ?? {}
   return {
     ...base,
     ...defined(rest),
     brain: { ...base.brain, ...defined(brain ?? {}) },
+    decision: { ...base.decision, ...defined(decision ?? {}) },
     agent: { ...base.agent, ...defined(agent ?? {}) },
     thresholds: { ...base.thresholds, ...defined(thresholds ?? {}) },
     location: { ...base.location, ...defined(location ?? {}) },

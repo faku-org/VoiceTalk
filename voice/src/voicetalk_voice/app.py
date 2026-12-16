@@ -31,9 +31,17 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from .audio import normalize_level
+from .caramel_tts import (
+    DEFAULT_VOICE,
+    LOAD_WAIT_S,
+    MAX_TEXT_CHARS,
+    VOICE_IDS,
+    CaramelTts,
+)
 from .language import DEFAULT_LANGUAGES, parse_languages
 from .backends import CATALOG, MAX_HOTWORDS, create_backend, resolve_model_id
 from .glossary import Glossary
@@ -42,7 +50,9 @@ from .segmenter import Detector, Segmenter, SpeechEnd, SpeechStart
 from .spacing import has_glued_words
 
 PARTIAL_EVERY_S = 0.6  # default for `Settings.partial_every_s`: how often the text of the speech so far is refreshed
-PARTIAL_MAX_SAMPLES = 20 * 16_000  # past 20 s of one breath the interim text stops; the final still comes
+PARTIAL_MAX_SAMPLES = (
+    20 * 16_000
+)  # past 20 s of one breath the interim text stops; the final still comes
 
 log = logging.getLogger(__name__)
 
@@ -65,16 +75,22 @@ class Settings:
     languages: tuple[str, ...] = DEFAULT_LANGUAGES
     # Seconds between interim texts on links that ask for them (`/stt?partials=1`); a journal does.
     partial_every_s: float = PARTIAL_EVERY_S
+    # VT_CARAMEL_DIR: folder with the Caramel-2 weights (model.safetensors, vocoder, voices, tokenizer, config).
+    # Unset disables local TTS: POST /tts answers 503 and the model is never loaded.
+    caramel_dir: Path | None = None
 
     @classmethod
     def from_env(cls, glossary_path: Path | None = None) -> Settings:
+        caramel = os.environ.get("VT_CARAMEL_DIR", "").strip()
         return cls(
-            glossary_path=glossary_path or Path(os.environ.get("VT_GLOSSARY", DEFAULT_GLOSSARY)),
+            glossary_path=glossary_path
+            or Path(os.environ.get("VT_GLOSSARY", DEFAULT_GLOSSARY)),
             llm_url=os.environ.get("VT_LLM_URL") or None,
             llm_model=os.environ.get("VT_LLM_MODEL", "local"),
             max_clients=_max_clients(os.environ.get("VT_STT_MAX_CLIENTS")),
             stt_model=resolve_model_id(os.environ.get("VT_STT_MODEL")),
             languages=parse_languages(os.environ.get("VT_STT_LANGUAGES")),
+            caramel_dir=Path(caramel) if caramel else None,
         )
 
 
@@ -103,6 +119,11 @@ class ModelChoice(BaseModel):
     id: str
 
 
+class TtsRequest(BaseModel):
+    text: str
+    voice: str = DEFAULT_VOICE
+
+
 MAX_VOCABULARY = 100
 
 
@@ -115,13 +136,25 @@ class Vocabulary(BaseModel):
     terms: list[VocabularyTerm]
 
 
-def create_app(settings: Settings | None = None, engine: EngineLike | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    engine: EngineLike | None = None,
+    tts: Any | None = None,
+) -> FastAPI:
     if settings is None:
         settings = Settings.from_env()
+    if tts is None and settings.caramel_dir is not None:
+        # Local Caramel-2 TTS (ADR 0024). Its start() imports torch inside a background thread.
+        tts = CaramelTts(settings.caramel_dir)
     base_glossary = Glossary.from_toml(settings.glossary_path)
-    glossary_terms = sorted({entry.canonical for entry in base_glossary.entries.values()})
+    glossary_terms = sorted(
+        {entry.canonical for entry in base_glossary.entries.values()}
+    )
     # The user's own vocabulary (PUT /glossary) is layered on the file's terms and swapped in whole.
-    active: dict[str, Any] = {"glossary": base_glossary, "hotwords": glossary_terms[:MAX_HOTWORDS]}
+    active: dict[str, Any] = {
+        "glossary": base_glossary,
+        "hotwords": glossary_terms[:MAX_HOTWORDS],
+    }
     if engine is None:
         from .engine import Engine
 
@@ -142,6 +175,10 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         threading.Thread(target=engine.load, name="stt-load", daemon=True).start()
+        if tts is not None:
+            start_tts = getattr(tts, "start", None)
+            if start_tts is not None:
+                start_tts()
         yield
         if llm is not None:
             await llm.aclose()
@@ -157,14 +194,80 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
             "model": engine.model,
             "pending": engine.pending,
             "error": engine.error,
+            "tts": tts.status if tts is not None else "disabled",
         }
+
+    @app.post("/tts")
+    async def tts_speak(body: TtsRequest) -> StreamingResponse:
+        """Synthesize text locally. Streams pcm_s16le mono 24 kHz (raw body). See docs/adr/0024-caramel-local-tts.md."""
+        text = body.text.strip()
+        if not text:
+            raise HTTPException(status_code=422, detail="text is empty")
+        if len(text) > MAX_TEXT_CHARS:
+            raise HTTPException(
+                status_code=422, detail=f"text too long (max {MAX_TEXT_CHARS} chars)"
+            )
+        voice = body.voice.strip() or DEFAULT_VOICE
+        if voice not in VOICE_IDS:
+            raise HTTPException(status_code=422, detail=f"unknown voice {voice!r}")
+        if tts is None:
+            raise HTTPException(status_code=503, detail="local tts disabled")
+        if getattr(tts, "status", None) == "loading":
+            wait = getattr(tts, "wait_ready", None)
+            if wait is not None:
+                await asyncio.to_thread(wait, LOAD_WAIT_S)
+        status = getattr(tts, "status", None)
+        if status != "ready":
+            error = getattr(tts, "error", None)
+            raise HTTPException(
+                status_code=503,
+                detail=f"tts {status}" + (f": {error}" if error else ""),
+            )
+
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[Any] = asyncio.Queue()
+        stop = threading.Event()
+        done = object()
+
+        def produce() -> None:
+            try:
+                for chunk in tts.stream(text, voice, stop):
+                    if stop.is_set():
+                        break
+                    loop.call_soon_threadsafe(queue.put_nowait, chunk)
+            except Exception:
+                log.exception("local tts failed")
+            finally:
+                loop.call_soon_threadsafe(queue.put_nowait, done)
+
+        threading.Thread(target=produce, name="tts-stream", daemon=True).start()
+
+        async def body_iter() -> AsyncIterator[bytes]:
+            try:
+                while True:
+                    item = await queue.get()
+                    if item is done:
+                        break
+                    yield item
+            finally:
+                # Client went away (barge-in): let the producer drop the rest after its current chunk.
+                stop.set()
+
+        return StreamingResponse(
+            body_iter(),
+            media_type="application/octet-stream",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.put("/glossary")
     async def put_glossary(body: Vocabulary) -> dict[str, Any]:
         """Replace the user's own vocabulary. Their terms come first, so they win a clash and the hotword slots."""
         terms = [t for t in body.terms if t.term.strip()][:MAX_VOCABULARY]
         active["glossary"] = base_glossary.with_terms(
-            [(t.term.strip(), [m.strip() for m in t.misheard if m.strip()]) for t in terms]
+            [
+                (t.term.strip(), [m.strip() for m in t.misheard if m.strip()])
+                for t in terms
+            ]
         )
         own = [t.term.strip() for t in terms]
         active["hotwords"] = list(dict.fromkeys(own + glossary_terms))[:MAX_HOTWORDS]
@@ -184,10 +287,17 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
     @app.post("/stt/model", status_code=202)
     async def stt_model(body: ModelChoice) -> dict[str, Any]:
         if body.id not in CATALOG:
-            raise HTTPException(status_code=422, detail=f"unknown stt model {body.id!r}")
+            raise HTTPException(
+                status_code=422, detail=f"unknown stt model {body.id!r}"
+            )
         if body.id != engine.model or engine.status != "ready":
-            threading.Thread(target=engine.switch, args=(body.id,), name="stt-switch", daemon=True).start()
-        return {"current": engine.model, "pending": body.id if body.id != engine.model else None}
+            threading.Thread(
+                target=engine.switch, args=(body.id,), name="stt-switch", daemon=True
+            ).start()
+        return {
+            "current": engine.model,
+            "pending": body.id if body.id != engine.model else None,
+        }
 
     @app.websocket("/stt")
     async def stt_socket(ws: WebSocket) -> None:
@@ -198,7 +308,9 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
         if engine.status != "ready":
             # VAD is not loaded yet: refuse instead of queueing audio. Client retries after /health says ready.
             await ws.accept()
-            await ws.send_json({"type": "error", "message": f"stt not ready: {engine.status}"})
+            await ws.send_json(
+                {"type": "error", "message": f"stt not ready: {engine.status}"}
+            )
             await ws.close(code=TRY_AGAIN_LATER)
             return
         clients += 1
@@ -213,10 +325,17 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
             started = time.perf_counter()
             try:
                 # A quiet voice is brought up first: the models guess on whispers.
-                raw = await loop.run_in_executor(asr_pool, engine.transcribe, normalize_level(segment.audio))
+                raw = await loop.run_in_executor(
+                    asr_pool, engine.transcribe, normalize_level(segment.audio)
+                )
             except Exception as exc:
                 log.exception("transcription failed")
-                out.put_nowait({"type": "error", "message": f"transcription failed: {type(exc).__name__}"})
+                out.put_nowait(
+                    {
+                        "type": "error",
+                        "message": f"transcription failed: {type(exc).__name__}",
+                    }
+                )
                 return
             stt_ms = int((time.perf_counter() - started) * 1000)
             text = active["glossary"].correct(raw)
@@ -249,10 +368,14 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
                 return
             partial_busy = True
             try:
-                raw = await loop.run_in_executor(asr_pool, engine.transcribe, normalize_level(audio))
+                raw = await loop.run_in_executor(
+                    asr_pool, engine.transcribe, normalize_level(audio)
+                )
                 # The segment may have ended while this ran: the final is the truth then.
                 if segmenter.in_speech and raw.strip():
-                    out.put_nowait({"type": "partial", "text": active["glossary"].correct(raw)})
+                    out.put_nowait(
+                        {"type": "partial", "text": active["glossary"].correct(raw)}
+                    )
             except Exception:
                 log.debug("interim transcription failed", exc_info=True)
             finally:
@@ -282,7 +405,9 @@ def create_app(settings: Settings | None = None, engine: EngineLike | None = Non
                     if isinstance(event, SpeechStart):
                         out.put_nowait({"type": "speech_start", "t": round(event.t, 3)})
                     else:
-                        out.put_nowait({"type": "speech_end", "t": round(event.t_end, 3)})
+                        out.put_nowait(
+                            {"type": "speech_end", "t": round(event.t_end, 3)}
+                        )
                         segments.put_nowait(event)
                 if (
                     wants_partials

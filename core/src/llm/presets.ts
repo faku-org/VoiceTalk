@@ -2,10 +2,14 @@
 
 export const PROVIDERS = [
   'local',
+  'llamacpp',
+  'vllm',
+  'lmstudio',
   'ollama',
   'claude',
   'openai',
   'xai',
+  'opencode',
   'custom',
 ] as const
 export type ProviderId = (typeof PROVIDERS)[number]
@@ -61,6 +65,30 @@ export const PRESETS: Record<ProviderId, ProviderPreset> = {
     keyEnv: undefined,
     keyRequired: false,
   },
+  llamacpp: {
+    id: 'llamacpp',
+    kind: 'openai-compat',
+    defaultModel: undefined,
+    defaultBaseUrl: 'http://127.0.0.1:8080',
+    keyEnv: undefined,
+    keyRequired: false,
+  },
+  vllm: {
+    id: 'vllm',
+    kind: 'openai-compat',
+    defaultModel: undefined,
+    defaultBaseUrl: 'http://127.0.0.1:8000',
+    keyEnv: undefined,
+    keyRequired: false,
+  },
+  lmstudio: {
+    id: 'lmstudio',
+    kind: 'openai-compat',
+    defaultModel: undefined,
+    defaultBaseUrl: 'http://127.0.0.1:1234',
+    keyEnv: undefined,
+    keyRequired: false,
+  },
   ollama: {
     id: 'ollama',
     kind: 'openai-compat',
@@ -93,6 +121,14 @@ export const PRESETS: Record<ProviderId, ProviderPreset> = {
     keyEnv: 'XAI_API_KEY',
     keyRequired: true,
   },
+  opencode: {
+    id: 'opencode',
+    kind: 'openai-compat',
+    defaultModel: undefined,
+    defaultBaseUrl: 'https://opencode.ai/zen',
+    keyEnv: 'OPENCODE_API_KEY',
+    keyRequired: true,
+  },
   custom: {
     id: 'custom',
     kind: 'openai-compat',
@@ -108,6 +144,7 @@ export const KEY_ENV = {
   anthropic: 'ANTHROPIC_API_KEY',
   openai: 'OPENAI_API_KEY',
   xai: 'XAI_API_KEY',
+  opencode: 'OPENCODE_API_KEY',
   custom: 'VT_CUSTOM_LLM_KEY',
 } as const
 
@@ -156,8 +193,17 @@ export function openAiCompatBody(
   const id = (model ?? '').toLowerCase()
   switch (provider) {
     case 'local':
+    case 'llamacpp':
       // llama-server template switch. `off` must stay false: thinking is latency before the first word.
       return { chat_template_kwargs: { enable_thinking: effort !== 'off' } }
+    case 'vllm':
+      // vLLM accepts the template switch on models that support thinking.
+      return effort === 'off'
+        ? { chat_template_kwargs: { enable_thinking: false } }
+        : { reasoning_effort: effort }
+    case 'lmstudio':
+    case 'opencode':
+      return {}
     case 'ollama':
       // Ollama's OpenAI endpoint takes reasoning_effort; `none` turns thinking off.
       return { reasoning_effort: effort === 'off' ? 'none' : effort }

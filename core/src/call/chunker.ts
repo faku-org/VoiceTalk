@@ -44,9 +44,10 @@ export class SentenceChunker {
 
   constructor(opts: ChunkerOptions = {}) {
     this.minSentence = opts.minSentenceChars ?? 4
-    this.firstClause = opts.firstClauseChars ?? 24
-    this.laterClause = opts.laterClauseChars ?? 90
-    this.max = opts.maxChars ?? 180
+    // Never split the first chunk at a comma: separate TTS requests reset prosody and sound choppy.
+    this.firstClause = opts.firstClauseChars ?? 140
+    this.laterClause = opts.laterClauseChars ?? 160
+    this.max = opts.maxChars ?? 220
   }
 
   // Returns the chunks that became complete with this token.
@@ -85,7 +86,9 @@ export class SentenceChunker {
       const end = m.index + m[0].length
       if (this.isAbbreviation(buf, m.index)) continue
       if (buf.slice(0, end).trim().length < this.minSentence) continue
-      return end
+      // First chunk: shortest sentence for low latency. Later chunks: group short sentences so each TTS
+      // request carries enough context for natural prosody.
+      if (this.emitted === 0 || end >= 80) return end
     }
     const clauseMin = this.emitted === 0 ? this.firstClause : this.laterClause
     for (const m of buf.matchAll(CLAUSE_END)) {

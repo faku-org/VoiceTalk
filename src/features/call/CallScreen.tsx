@@ -250,7 +250,7 @@ export function CallScreen({
       </h2>
 
       {!inCall && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 flex flex-col items-center gap-2 text-center">
           <ModePicker value={chosen} onChange={pick} />
           <Swap id={chosen}>
             <p className="text-meta text-muted">{modeHint(chosen)}</p>

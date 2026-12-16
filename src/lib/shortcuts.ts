@@ -64,7 +64,7 @@ export const SHORTCUTS: ReadonlyArray<ShortcutDef> = [
     id: 'sidebar.toggle',
     label: 'Mostrar u ocultar la barra lateral',
     group: 'Ventana',
-    default: 'Ctrl+B',
+    default: 'Ctrl+S',
   },
   {
     id: 'call.toggle',

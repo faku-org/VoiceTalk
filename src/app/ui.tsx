@@ -52,7 +52,7 @@ export function Field({
   children: ReactNode
 }) {
   return (
-    <div className={`space-y-1.5 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
+    <div className={`space-y-1.5 ${wide ? 'w-full' : 'max-w-md'}`}>
       <label
         htmlFor={htmlFor}
         className="label-inset block text-body-lg font-medium"

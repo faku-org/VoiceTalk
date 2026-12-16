@@ -1,8 +1,8 @@
 // TTS providers and their voices as data. No imports on purpose: prefs/schema.ts and the GraphQL layer
 // read it, and the provider classes (sockets, fetch) stay out of that graph. See docs/adr/0013-tts-providers.md.
 
-/** Providers a user can pick. Local TTS is not here yet (ADR 0013). */
-export const TTS_PROVIDERS = ['cartesia', 'xai'] as const
+/** Providers a user can pick. `caramel` runs locally on the voice sidecar (ADR 0024). */
+export const TTS_PROVIDERS = ['cartesia', 'xai', 'caramel'] as const
 export type TtsProviderId = (typeof TTS_PROVIDERS)[number]
 export const DEFAULT_TTS_PROVIDER: TtsProviderId = 'cartesia'
 
@@ -15,10 +15,12 @@ export interface TtsVoice {
 export interface TtsProviderInfo {
   id: TtsProviderId
   name: string
-  /** Environment variable that holds the key. Only its presence ever reaches the UI. */
+  /** Environment variable that holds the key; empty for local providers that need none. */
   keyEnv: string
   defaultVoice: string
   voices: readonly TtsVoice[]
+  /** Sentence for the preview button when the provider does not speak neutral Spanish. */
+  previewText?: string
 }
 
 export const TTS_CATALOG: Record<TtsProviderId, TtsProviderInfo> = {
@@ -58,6 +60,27 @@ export const TTS_CATALOG: Record<TtsProviderId, TtsProviderInfo> = {
       { id: 'sal', name: 'Sal', hint: 'Voz de xAI.' },
     ],
   },
+  caramel: {
+    id: 'caramel',
+    name: 'Caramel (local)',
+    // No API key: it runs on this PC's GPU through the voice sidecar (VT_CARAMEL_DIR).
+    keyEnv: '',
+    defaultVoice: 'caramel-2-female',
+    previewText:
+      'Hello, this is Caramel. So this is what I sound like when I talk to you.',
+    voices: [
+      {
+        id: 'caramel-2-female',
+        name: 'Caramel femenina',
+        hint: 'Local, en tu PC. Habla inglés.',
+      },
+      {
+        id: 'caramel-2-male',
+        name: 'Caramel masculina',
+        hint: 'Local, en tu PC. Habla inglés.',
+      },
+    ],
+  },
 }
 
 export function isTtsProvider(value: unknown): value is TtsProviderId {
@@ -71,6 +94,7 @@ export function defaultTtsVoices(): Record<TtsProviderId, string> {
   return {
     cartesia: TTS_CATALOG.cartesia.defaultVoice,
     xai: TTS_CATALOG.xai.defaultVoice,
+    caramel: TTS_CATALOG.caramel.defaultVoice,
   }
 }
 

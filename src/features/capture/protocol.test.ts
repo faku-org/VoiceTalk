@@ -15,6 +15,7 @@ import {
   platformLabel,
   ruleFor,
   withRule,
+  processDisplayName,
 } from './protocol'
 
 describe('capture protocol', () => {
@@ -162,5 +163,13 @@ describe('call detection protocol', () => {
         null,
       ).enabled,
     ).toBe(false)
+  })
+})
+
+describe('processDisplayName', () => {
+  test('drops .exe and capitalises the first letter', () => {
+    expect(processDisplayName('Discord.exe')).toBe('Discord')
+    expect(processDisplayName('zapfast.exe')).toBe('Zapfast')
+    expect(processDisplayName('msedge')).toBe('Msedge')
   })
 })

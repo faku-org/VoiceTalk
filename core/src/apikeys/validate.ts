@@ -33,6 +33,10 @@ const PROBES: Partial<Record<KeyId, Probe>> = {
     url: 'https://api.x.ai/v1/models',
     headers: (k) => ({ authorization: `Bearer ${k}` }),
   },
+  opencode: {
+    url: 'https://opencode.ai/zen/v1/models',
+    headers: (k) => ({ authorization: `Bearer ${k}` }),
+  },
   openrouter: {
     url: 'https://openrouter.ai/api/v1/auth/key',
     headers: (k) => ({ authorization: `Bearer ${k}` }),

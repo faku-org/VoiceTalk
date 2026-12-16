@@ -17,6 +17,7 @@ import {
   formatClock,
   meterPercent,
   platformLabel,
+  processDisplayName,
   type CaptureSource,
 } from './protocol'
 import { AppIcon } from './AppIcon'
@@ -88,7 +89,7 @@ function SourceRow({
         <AppIcon name={source.name} pid={source.pid} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body-lg font-medium">
-            {source.name}
+            {processDisplayName(source.name)}
           </span>
           <span className="block text-meta text-muted">
             {platformLabel(source.platform)}
@@ -116,7 +117,7 @@ function Recording({ capture }: { capture: CaptureApi }) {
         className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-lg font-medium text-danger"
       >
         <CircleDot className="size-5 shrink-0" aria-hidden="true" />
-        Grabando la llamada de {active.name}
+        Grabando la llamada de {processDisplayName(active.name)}
         <span className="tabular-nums text-muted">
           {formatClock(levels.seconds)}
         </span>
@@ -166,7 +167,8 @@ function Picker({ capture }: { capture: CaptureApi }) {
     <div className="space-y-5">
       {suggestion && (
         <p className="flex flex-wrap items-center gap-3 text-body-lg">
-          {suggestion.name} está reproduciendo audio. ¿Es una llamada?
+          {processDisplayName(suggestion.name)} está reproduciendo audio. ¿Es
+          una llamada?
           <Button onClick={() => choose(suggestion)}>Elegir</Button>
         </p>
       )}

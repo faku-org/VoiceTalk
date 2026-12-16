@@ -247,8 +247,8 @@ export function JournalsScreen() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="min-w-0">
           {!searching && (
             <SubTabs
               items={GROUPINGS}
@@ -258,6 +258,9 @@ export function JournalsScreen() {
               idPrefix="journals-group"
             />
           )}
+        </div>
+        <div className="hidden lg:block" aria-hidden="true" />
+        <div className="min-w-0">
           <div id="journals-group-panel" role="tabpanel">
             {error && (
               <p role="alert" className="text-meta text-danger">

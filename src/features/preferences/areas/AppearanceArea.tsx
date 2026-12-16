@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Check, CircleAlert, RotateCcw } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, CircleAlert, ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
 import { Button, SectionTitle } from '@/app/ui'
 import { ColorPicker } from '@/app/ColorPicker'
 import { useLoadedPrefs } from '@/app/prefsContext'
@@ -10,6 +10,7 @@ import {
   MIN_TEXT_CONTRAST,
   accentContrast,
   accentStore,
+  bgImageStore,
   isHex,
   resolveAccent,
   type AccentChoice,
@@ -130,6 +131,115 @@ function AccentPicker() {
   )
 }
 
+const MAX_BG_DATA_BYTES = 3_500_000
+
+/** Reads an image file, downscales it to at most 1920 px and returns a compact data URL. */
+async function imageToDataUrl(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'))
+    reader.readAsDataURL(file)
+  })
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return dataUrl
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    const compact = canvas.toDataURL('image/jpeg', 0.84)
+    return compact.length < dataUrl.length ? compact : dataUrl
+  } catch {
+    return dataUrl
+  }
+}
+
+function BackgroundImagePicker() {
+  const image = useLocalStore(bgImageStore)
+  const input = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const choose = async (file: File | undefined) => {
+    if (!file) return
+    setError(null)
+    if (!file.type.startsWith('image/')) {
+      setError('Elegí un archivo de imagen.')
+      return
+    }
+    setBusy(true)
+    try {
+      const dataUrl = await imageToDataUrl(file)
+      if (dataUrl.length > MAX_BG_DATA_BYTES) {
+        setError('La imagen es demasiado grande. Probá con una más liviana.')
+        return
+      }
+      bgImageStore.set(dataUrl)
+    } catch {
+      setError('No se pudo cargar la imagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="bg-image-title" className="space-y-3">
+      <div>
+        <h3 id="bg-image-title" className="text-h3 font-semibold">
+          Imagen de fondo
+        </h3>
+        <p className="text-meta text-muted">
+          Se usa detrás de toda la aplicación, con un velo del color de fondo
+          para que el texto siga legible.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={input}
+          id="bg-image-file"
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => {
+            void choose(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <Button
+          variant="secondary"
+          onClick={() => input.current?.click()}
+          aria-busy={busy}
+        >
+          <ImagePlus className="size-4" aria-hidden="true" />
+          {image ? 'Cambiar imagen' : 'Elegir imagen'}
+        </Button>
+        {image && (
+          <Button variant="ghost" onClick={() => bgImageStore.set('')}>
+            <Trash2 className="size-4" aria-hidden="true" />
+            Quitar imagen
+          </Button>
+        )}
+      </div>
+      {image && (
+        <img
+          src={image}
+          alt="Vista previa del fondo"
+          className="h-24 w-40 rounded-control border border-border object-cover"
+        />
+      )}
+      {error && (
+        <p aria-live="polite" className="text-meta text-danger">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
+
 /** The theme applies immediately and is saved on change; no separate button. */
 export function AppearanceArea() {
   const { prefs, update } = useLoadedPrefs()
@@ -152,6 +262,10 @@ export function AppearanceArea() {
         {error}
       </p>
       <AccentPicker />
+      <BackgroundImagePicker />
+      <p className="text-meta text-muted">
+        El color de acento también tiñe el fondo de la ventana.
+      </p>
     </div>
   )
 }

@@ -291,6 +291,7 @@ export function EtherOrb({
           height={canvas}
           size={size}
           meshPalette="ether"
+          intro="none"
           sound={false}
           onFrame={feed}
           label={etherLabel(word)}

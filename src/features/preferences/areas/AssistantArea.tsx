@@ -11,8 +11,9 @@ import {
 } from 'lucide-react'
 import { BrandLogo } from '@/app/BrandLogo'
 import { brandOf } from '@/app/brandMarks'
-import { Field, SectionTitle, SubTabs, inputClass } from '@/app/ui'
-import { useLoadedPrefs } from '@/app/prefsContext'
+import { Button, Field, SectionTitle, SubTabs, inputClass } from '@/app/ui'
+import { useLoadedPrefs, usePrefs } from '@/app/prefsContext'
+import { gql } from '@/app/coreClient'
 import {
   EFFORTS,
   PROVIDERS,
@@ -21,6 +22,7 @@ import {
   providerInfo,
 } from '@/app/brainPresets'
 import type {
+  ApiKeyId,
   BrainEffort,
   BrainProvider,
   BrainStyle,
@@ -50,7 +52,92 @@ import { fromDraft, toDraft, validateVocabulary } from './vocabularyDraft'
 // Providers of another brand show that brand's own mark; ours (local, custom) keep a generic icon.
 const PROVIDER_ICONS: Partial<Record<BrainProvider, LucideIcon>> = {
   local: HardDrive,
+  llamacpp: HardDrive,
+  vllm: HardDrive,
+  lmstudio: HardDrive,
+  opencode: Plug,
   custom: Plug,
+}
+
+const SET_KEY_MUTATION = `mutation ($id: ApiKeyId!, $value: String) {
+  setApiKey(id: $id, value: $value) { id env source restart }
+}`
+
+/** Inline key for the active brain provider (same store as Claves; the value never comes back). */
+function ProviderKeyField({
+  id,
+  label,
+  configured,
+}: {
+  id: ApiKeyId
+  label: string
+  configured: boolean
+}) {
+  const { refresh } = usePrefs()
+  const [value, setValue] = useState('')
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
+    'idle',
+  )
+  const inputId = `brain-key-${id}`
+  const save = () => {
+    if (!value.trim()) return
+    setState('saving')
+    void gql(SET_KEY_MUTATION, { id, value })
+      .then(async () => {
+        setValue('')
+        await refresh()
+        setState('saved')
+      })
+      .catch(() => setState('error'))
+  }
+  return (
+    <div className="max-w-md space-y-1.5">
+      <label
+        htmlFor={inputId}
+        className="label-inset block text-body-lg font-medium"
+      >
+        Clave de {label}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={inputId}
+          type="password"
+          className={`${inputClass} min-w-0 flex-1`}
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value)
+            setState('idle')
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            save()
+          }}
+          placeholder={
+            configured
+              ? 'Pega una clave nueva para reemplazarla'
+              : 'Pega la clave (opcional)'
+          }
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <Button type="button" variant="secondary" onClick={save}>
+          Guardar clave
+        </Button>
+      </div>
+      <p aria-live="polite" className="text-meta text-muted">
+        {state === 'saving'
+          ? 'Guardando…'
+          : state === 'saved'
+            ? 'Clave guardada.'
+            : state === 'error'
+              ? 'No se pudo guardar la clave.'
+              : configured
+                ? 'Clave configurada.'
+                : 'Sin clave: se usa el modelo local si no hay una.'}
+      </p>
+    </div>
+  )
 }
 
 const choiceClass = (active: boolean) =>
@@ -185,6 +272,7 @@ export function AssistantArea() {
       voices: {
         cartesia: voices.cartesia.trim(),
         xai: voices.xai.trim(),
+        caramel: voices.caramel.trim(),
       },
     },
   }))
@@ -297,9 +385,17 @@ export function AssistantArea() {
                 onClick={() => go('keys')}
                 className="font-medium text-accent underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
               >
-                Agregarla en Claves
+                Ver en Claves
               </button>
             </p>
+          )}
+          {info.keyField && (
+            <ProviderKeyField
+              key={info.keyField}
+              id={info.keyField}
+              label={info.label}
+              configured={keyReady(info.keyField)}
+            />
           )}
         </fieldset>
 

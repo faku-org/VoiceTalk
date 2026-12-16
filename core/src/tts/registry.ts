@@ -1,3 +1,4 @@
+import { CaramelLocalTts } from './caramel-local.ts'
 import { PersistentCartesiaTts } from './cartesia-persistent.ts'
 import {
   TTS_CATALOG,
@@ -23,6 +24,8 @@ export function createTtsProvider(
       return new PersistentCartesiaTts({ apiKey: args.apiKey, voiceId })
     case 'xai':
       return new XaiTts({ apiKey: args.apiKey, voiceId })
+    case 'caramel':
+      return new CaramelLocalTts({ voiceId })
   }
 }
 
@@ -34,6 +37,8 @@ export function ttsKeysFromEnv(
 ): TtsKeys {
   const keys: TtsKeys = {}
   for (const info of Object.values(TTS_CATALOG) as TtsProviderInfo[]) {
+    // Local providers have no key: they are always available once selected.
+    if (!info.keyEnv) continue
     const value = env[info.keyEnv]?.trim()
     keys[info.id] = value ? value : undefined
   }

@@ -121,7 +121,8 @@ export function createLiveProviders(opts: LiveProvidersOptions): LiveProviders {
 
   function currentTts(): WarmableTts | null {
     const { provider, voiceId } = selectedTts()
-    const apiKey = keyFor(provider)
+    // Local providers have no key variable: they are always configured once selected.
+    const apiKey = TTS_CATALOG[provider].keyEnv ? keyFor(provider) : 'local'
     if (!apiKey) {
       // No key for the selected provider: retire what is cached so it is rebuilt when a key shows up.
       if (ttsCached) {

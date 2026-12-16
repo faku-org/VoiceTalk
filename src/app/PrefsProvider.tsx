@@ -12,8 +12,8 @@ import {
   type PreferencesPatch,
 } from './prefsTypes'
 
-const LOAD_QUERY = `{ preferences { ${PREFS_FIELDS} } keyStatus { cartesia anthropic openai xai custom discord } }`
-const MODELS_QUERY = `{ models { id name repo present install command } }`
+const LOAD_QUERY = `{ preferences { ${PREFS_FIELDS} } keyStatus { cartesia anthropic openai xai opencode custom discord } }`
+const MODELS_QUERY = `{ models { id name repo present install command downloading downloadError } }`
 const UPDATE_MUTATION = `mutation ($input: PreferencesInput!) { updatePreferences(input: $input) { ${PREFS_FIELDS} } }`
 
 function messageOf(err: unknown): string {
@@ -25,6 +25,7 @@ function mergeLocal(base: Preferences, patch: PreferencesPatch): Preferences {
     ...base,
     ...stripUndefined(patch),
     brain: { ...base.brain, ...stripUndefined(patch.brain) },
+    decision: { ...base.decision, ...stripUndefined(patch.decision) },
     agent: { ...base.agent, ...stripUndefined(patch.agent) },
     thresholds: { ...base.thresholds, ...stripUndefined(patch.thresholds) },
     location: { ...base.location, ...stripUndefined(patch.location) },
