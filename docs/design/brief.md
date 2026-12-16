@@ -67,9 +67,10 @@ Sidebar shell (icons on narrow windows, icon + label at `md`), one view at a tim
 
 Shared WeFaber identity, from `@wefaber/orb` (`EtherStage`):
 
-- A **dotted sphere** with a **ring that turns in 3D** around it. Optional face: two vertical bar eyes, no mouth.
-- **Dots = voice:** they move outward while speaking, inward while listening. **Ring = state:** continuous when idle,
-  pulsing while speaking, arcs on their own orbits while working, broken on error, flat grey when offline.
+- The v2 **mesh body** (`EtherStage` `variant="mesh"`): a soft orb with two vertical bar eyes (no mouth), no ring.
+  **Field = state** (colour, flow, light); satellites are concurrent tasks.
+- **Voice:** light rises while speaking, flows inward while listening. **State:** the field shifts on listening,
+  thinking, speaking, attention and error, and dims when resting or offline.
 - States available: `idle`, `listening`, `thinking`, `speaking`, `working`, `attention`, `error`, `resting`, `offline`.
 - **The only element with ambient motion** in the whole app. Never two orbs on one screen. It reflects the agent,
   never data loading. Sound off by default.
