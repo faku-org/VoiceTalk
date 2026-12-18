@@ -18,7 +18,7 @@ const PREVIEW_MUTATION = `mutation ($provider: TtsProvider!, $voiceId: String) {
   previewVoice(provider: $provider, voiceId: $voiceId) { sampleRate pcm }
 }`
 const CUSTOM = '__custom__'
-const KEY_LABELS: Record<TtsProvider, keyof KeyStatus> = {
+const KEY_LABELS: Partial<Record<TtsProvider, keyof KeyStatus>> = {
   cartesia: 'cartesia',
   xai: 'xai',
 }
@@ -81,8 +81,13 @@ export function VoiceField({
   const voice = voices[provider]
   const known = info?.voices.some((v) => v.id === voice) ?? false
   const custom = customFor[provider] || (info !== null && !known)
-  const configured = (id: TtsProvider): boolean =>
-    keyStatus ? keyStatus[KEY_LABELS[id]] : false
+  const configured = (id: TtsProvider): boolean => {
+    // Providers without keyEnv are local (Caramel): always available once the sidecar has the model.
+    const option = catalog?.find((p) => p.id === id)
+    if (option && !option.keyEnv) return true
+    const label = KEY_LABELS[id]
+    return keyStatus && label ? Boolean(keyStatus[label]) : false
+  }
 
   function stop(): void {
     run.current++
@@ -160,7 +165,11 @@ export function VoiceField({
               <span
                 className={`text-meta ${ok ? 'text-success' : 'text-muted'}`}
               >
-                {ok ? 'Clave configurada' : `Falta ${option.keyEnv}`}
+                {!option.keyEnv
+                  ? 'Local, sin clave'
+                  : ok
+                    ? 'Clave configurada'
+                    : `Falta ${option.keyEnv}`}
               </span>
             </label>
           )

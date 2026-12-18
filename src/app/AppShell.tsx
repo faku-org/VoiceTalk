@@ -183,47 +183,49 @@ export function AppShell() {
           aria-label="Secciones"
           aria-hidden={sidebarHidden || undefined}
           inert={sidebarHidden}
-          className={`sticky top-titlebar flex h-[calc(100dvh-var(--titlebar))] shrink-0 flex-col gap-1 overflow-hidden bg-surface transition-[width,padding,border-color] duration-(--dur-layout) ease-standard ${
+          className={`sticky top-[calc(var(--titlebar)+0.75rem)] flex h-[calc(100dvh-var(--titlebar)-1.5rem)] shrink-0 flex-col gap-1 overflow-hidden transition-[width,padding,margin,border-color,box-shadow] duration-(--dur-layout) ease-standard ${
             sidebarHidden
-              ? 'w-0 border-r border-transparent p-0'
-              : 'w-14 border-r border-border p-2 md:w-56 md:p-3'
+              ? 'm-0 w-0 border border-transparent p-0'
+              : 'm-3 w-14 rounded-2xl border border-border bg-surface p-2 shadow-sm md:w-56 md:p-3'
           }`}
         >
-          {nav.map(({ id, label, icon: Icon }) => {
-            const active = view === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setView(id)}
-                aria-current={active ? 'page' : undefined}
-                title={label}
-                className={`flex h-10 items-center justify-center gap-3 rounded-control px-3 text-body-lg font-medium transition-colors duration-(--dur-fast) md:justify-start ${
-                  active
-                    ? 'bg-accent/10 text-accent'
-                    : 'text-muted hover:bg-surface-2 hover:text-text'
-                }`}
-              >
-                <Icon className="size-5 shrink-0" aria-hidden="true" />
-                <span className="hidden md:inline">{label}</span>
-                {id === 'capture' && capture.active && (
-                  <>
+          <div className="my-auto flex flex-col gap-1">
+            {nav.map(({ id, label, icon: Icon }) => {
+              const active = view === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setView(id)}
+                  aria-current={active ? 'page' : undefined}
+                  title={label}
+                  className={`flex h-10 items-center justify-center gap-3 rounded-control px-3 text-body-lg font-medium transition-colors duration-(--dur-fast) md:justify-start ${
+                    active
+                      ? 'bg-accent/10 text-accent'
+                      : 'text-muted hover:bg-surface-2 hover:text-text'
+                  }`}
+                >
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
+                  <span className="hidden md:inline">{label}</span>
+                  {id === 'capture' && capture.active && (
+                    <>
+                      <CircleDot
+                        className="ml-auto hidden size-4 text-danger md:block"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">grabando</span>
+                    </>
+                  )}
+                  {id === 'discord' && recording && (
                     <CircleDot
-                      className="ml-auto hidden size-4 text-danger md:block"
-                      aria-hidden="true"
+                      className="size-3 shrink-0 text-danger md:ml-auto"
+                      aria-label="Transcribiendo"
                     />
-                    <span className="sr-only">grabando</span>
-                  </>
-                )}
-                {id === 'discord' && recording && (
-                  <CircleDot
-                    className="size-3 shrink-0 text-danger md:ml-auto"
-                    aria-label="Transcribiendo"
-                  />
-                )}
-              </button>
-            )
-          })}
+                  )}
+                </button>
+              )
+            })}
+          </div>
         </nav>
 
         <DetectPrompt

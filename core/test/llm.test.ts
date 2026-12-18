@@ -608,3 +608,33 @@ describe('stripThinkTags', () => {
     expect(out).toBe('Listo.')
   })
 })
+
+test('resolve: OpenCode and local OpenAI-compatible presets', () => {
+  const env = { OPENCODE_API_KEY: 'oc-test' }
+  const opencode = resolveBrainConfig(
+    brain({ provider: 'opencode', model: 'claude-sonnet-4-5' }),
+    '',
+    env,
+  )
+  expect(opencode).toMatchObject({
+    provider: 'opencode',
+    model: 'claude-sonnet-4-5',
+    baseUrl: 'https://opencode.ai/zen',
+    apiKey: 'oc-test',
+    warning: undefined,
+  })
+  const missing = resolveBrainConfig(brain({ provider: 'opencode' }), '', {})
+  expect(missing.provider).toBe('local')
+  expect(missing.warning).toContain('OPENCODE_API_KEY')
+  for (const [provider, url] of [
+    ['llamacpp', 'http://127.0.0.1:8080'],
+    ['vllm', 'http://127.0.0.1:8000'],
+    ['lmstudio', 'http://127.0.0.1:1234'],
+  ] as const) {
+    const cfg = resolveBrainConfig(brain({ provider }), '', {})
+    expect(cfg.provider).toBe(provider)
+    expect(cfg.baseUrl).toBe(url)
+    expect(cfg.apiKey).toBeUndefined()
+    expect(cfg.warning).toBeUndefined()
+  }
+})

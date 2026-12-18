@@ -467,3 +467,27 @@ describe('model status', () => {
     expect(modelStatuses(dir).map((m) => m.present)).toEqual([true, true])
   })
 })
+
+describe('decision model preferences', () => {
+  test('defaults to local and saves provider, model and endpoint independently', () => {
+    expect(DEFAULT_PREFERENCES.decision).toEqual({
+      provider: 'local',
+      model: '',
+      baseUrl: '',
+    })
+    const store = createPrefsStore(dir)
+    const next = store.update({
+      decision: {
+        provider: 'opencode',
+        model: 'gpt-5-nano',
+        baseUrl: '',
+      },
+    })
+    expect(next.decision).toEqual({
+      provider: 'opencode',
+      model: 'gpt-5-nano',
+      baseUrl: '',
+    })
+    expect(next.brain).toEqual(DEFAULT_PREFERENCES.brain)
+  })
+})

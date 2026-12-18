@@ -4,7 +4,8 @@ import { createTtsProvider, type TtsKeys } from './registry.ts'
 
 /** Hard cap on the sample: ~12 s of pcm_s16le mono. A runaway provider cannot flood the UI. */
 export const PREVIEW_MAX_BYTES = PCM_SAMPLE_RATE * 2 * 12
-const PREVIEW_TIMEOUT_MS = 20_000
+// Local models synthesize slower than cloud streams on first click; 30 s leaves room for the sidecar's loader.
+const PREVIEW_TIMEOUT_MS = 30_000
 
 export type PreviewFailure = 'unknown-provider' | 'no-key' | 'failed'
 
@@ -39,7 +40,8 @@ export async function synthesizePreview(
     }
   }
   const apiKey = opts.keys[opts.provider]
-  if (!apiKey) {
+  // Local providers (empty keyEnv) need no key; cloud ones report the missing variable by name.
+  if (info.keyEnv && !apiKey) {
     return {
       ok: false,
       reason: 'no-key',
@@ -55,10 +57,10 @@ export async function synthesizePreview(
   )
   let tts: TtsProvider | null = null
   try {
-    tts = make(opts.provider, { apiKey, voiceId })
+    tts = make(opts.provider, { apiKey: apiKey ?? 'local', voiceId })
     const chunks: Uint8Array[] = []
     let total = 0
-    for await (const chunk of tts.stream(PREVIEW_TEXT, {
+    for await (const chunk of tts.stream(info.previewText ?? PREVIEW_TEXT, {
       voiceId,
       signal: ctrl.signal,
     })) {

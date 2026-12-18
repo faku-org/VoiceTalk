@@ -34,7 +34,13 @@ def test_health_reports_loading_then_ready() -> None:
     engine = FakeEngine(ready=False)
     app = create_app(_settings(), engine=engine)
     with TestClient(app) as client:
-        idle = {"ok": True, "model": "phonon", "pending": None, "error": None}
+        idle = {
+            "ok": True,
+            "model": "phonon",
+            "pending": None,
+            "error": None,
+            "tts": "disabled",
+        }
         assert client.get("/health").json() == {**idle, "stt": "loading"}
         engine.gate.set()
         deadline = time.monotonic() + 5
@@ -161,7 +167,10 @@ def test_ws_allows_concurrent_connections_up_to_the_limit(wav: Path) -> None:
     pcm = read_pcm(wav)
     chunk = int(16_000 * 2 * CHUNK_MS / 1000)
     with TestClient(app) as client:
-        with client.websocket_connect("/stt") as a, client.websocket_connect("/stt") as b:
+        with (
+            client.websocket_connect("/stt") as a,
+            client.websocket_connect("/stt") as b,
+        ):
             # Each connection keeps its own segmenter: both see both bursts.
             _stream(a, pcm, chunk_bytes=chunk)
             _stream(b, pcm, chunk_bytes=chunk)
@@ -196,7 +205,9 @@ def test_put_glossary_adds_user_terms_and_hotwords() -> None:
     with TestClient(app) as client:
         reply = client.put(
             "/glossary",
-            json={"terms": [{"term": "Zorbax", "misheard": ["sorvacs"]}, {"term": "  "}]},
+            json={
+                "terms": [{"term": "Zorbax", "misheard": ["sorvacs"]}, {"term": "  "}]
+            },
         )
         assert reply.status_code == 200
         assert reply.json() == {"terms": 1}

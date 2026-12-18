@@ -11,11 +11,14 @@ import { createChatService, type ChatService } from './chat/index.ts'
 import { Ingester } from './ingest/index.ts'
 import { liveChat } from './call/live.ts'
 import {
+  brainConfigKey,
   createBrainResolver,
+  createChatProviderRaw,
   loadLlmConfig,
-  normalizeBaseUrl,
-  OpenAiCompatChat,
+  resolveBrainConfig,
+  type BrainPrefs,
   type ChatProvider,
+  type LlmConfig,
 } from './llm/index.ts'
 import { createNotesService, type NotesService } from './notes/index.ts'
 import { getPrefsStore } from './prefs/store.ts'
@@ -64,24 +67,35 @@ export function createServices(
   const retriever = createRetriever({ db, store, embedder })
   const ingester = new Ingester({ db, store, embedder, allowlist })
   const llmConfig = loadLlmConfig()
-  // Local decision model; follows prefs.llmUrl (falls back to env when prefs are unreadable). Cached per URL.
-  let decisionUrl: string | null = null
+  // Decision model: its own preferences (local or any API provider), cached per resolved config.
+  let decisionKey: string | null = null
   let decision: ChatProvider | null = null
   const liveDecisionLlm = (): ChatProvider =>
     liveChat(() => {
-      let url = llmConfig.llmUrl
-      try {
-        url = normalizeBaseUrl(getPrefsStore().get().llmUrl)
-      } catch {
-        // keep the env URL
+      let cfg: LlmConfig = {
+        ...llmConfig,
+        effort: 'off',
+        style: 'tranquilo',
+        systemPrompt: '',
       }
-      if (decision === null || url !== decisionUrl) {
-        decision = new OpenAiCompatChat({
-          baseUrl: url,
-          model: llmConfig.llmModel,
-          temperature: 0,
-        })
-        decisionUrl = url
+      try {
+        const p = getPrefsStore().get()
+        const brain: BrainPrefs = {
+          provider: p.decision.provider,
+          model: p.decision.model,
+          baseUrl: p.decision.baseUrl,
+          effort: 'off',
+          style: 'tranquilo',
+          systemPrompt: '',
+        }
+        cfg = resolveBrainConfig(brain, p.llmUrl, process.env)
+      } catch {
+        // keep the env decision config
+      }
+      const key = brainConfigKey(cfg)
+      if (decision === null || key !== decisionKey) {
+        decision = createChatProviderRaw(cfg)
+        decisionKey = key
       }
       return decision
     })

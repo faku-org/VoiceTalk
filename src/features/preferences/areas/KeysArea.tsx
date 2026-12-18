@@ -67,8 +67,14 @@ const KEY_INFO: Record<ApiKeyId, KeyInfo> = {
     voice: 'xai',
     checkable: true,
   },
+  opencode: {
+    label: 'OpenCode Zen',
+    uses: 'Cerebro',
+    brain: 'opencode',
+    checkable: true,
+  },
   custom: {
-    label: 'Servidor propio',
+    label: 'API personalizada',
     uses: 'Cerebro · opcional',
     brain: 'custom',
     checkable: false,
@@ -95,7 +101,7 @@ const GROUPS: ReadonlyArray<{
   {
     title: 'Cerebro y voz',
     hint: 'Con quién conversa Ether y con qué voz habla.',
-    ids: ['anthropic', 'openai', 'xai', 'custom', 'cartesia'],
+    ids: ['anthropic', 'openai', 'xai', 'opencode', 'custom', 'cartesia'],
   },
   {
     title: 'Agente',

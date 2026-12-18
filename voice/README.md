@@ -17,6 +17,12 @@ Environment (all optional):
 - `VT_GLOSSARY`: glossary TOML path (default `voice/glossary.toml`).
 - `VT_LLM_URL`: OpenAI-compatible base URL incl. `/v1` (e.g. llama-server `http://127.0.0.1:8080/v1`). Unset = no LLM post-correction. Budget 300 ms; falls back to the glossary text.
 - `VT_LLM_MODEL`: model name sent to the endpoint (default `local`).
+- `VT_CARAMEL_DIR`: folder with the Caramel-2 weights (`config.json`, `tokenizer.json`, `model.safetensors`, `vocoder.safetensors`, `voices.safetensors`). Unset disables local TTS. Get them with:
+  `hf download naklecha/caramel-2 config.json tokenizer.json model.safetensors vocoder.safetensors voices.safetensors --local-dir <dir>`
+
+## POST /tts
+
+Local Caramel-2 text-to-speech (PyTorch CUDA, English only; ADR 0024). Body `{ "text": str, "voice"?: "caramel-2-female" | "caramel-2-male" }` (text up to 2000 chars). Streams raw `pcm_s16le` mono 24 kHz (`application/octet-stream`); errors are 422 (bad body) or 503 (`local tts disabled`, `tts error: ...`). The engine loads in the background at startup; `GET /health` includes `"tts": "disabled" | "loading" | "ready" | "error"`. One synthesis runs at a time; disconnecting stops it after the current chunk.
 
 ## WS /stt
 

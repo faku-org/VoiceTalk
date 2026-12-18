@@ -104,8 +104,8 @@ export const MIN_TEXT_CONTRAST = 4.5
 /** The rule applied above the kit's own: `html:root` outranks `:root` and `:root.dark` wherever the sheet loads. */
 export function accentCss(resolved: ResolvedAccent): string {
   return (
-    `html:root{--accent:${resolved.light};--on-accent:${resolved.onLight}}` +
-    `html:root.dark,html:root[data-theme="dark"]{--accent:${resolved.dark};--on-accent:${resolved.onDark}}`
+    `html:root{--accent:${resolved.light};--on-accent:${resolved.onLight};--bg:color-mix(in srgb, ${resolved.light} 16%, #ffffff)}` +
+    `html:root.dark,html:root[data-theme="dark"]{--accent:${resolved.dark};--on-accent:${resolved.onDark};--bg:color-mix(in srgb, ${resolved.dark} 16%, #0a1220)}`
   )
 }
 
@@ -151,4 +151,17 @@ export function applyAccent(choice: AccentChoice): void {
   } catch {
     // Storage blocked: the accent still applies for this session.
   }
+}
+
+/** Optional custom background image as a data URL, applied over the theme background. */
+export const bgImageStore = createLocalStore<string>(
+  'voicetalk.bg-image',
+  '',
+  (raw) => (typeof raw === 'string' && raw !== '' ? raw : null),
+)
+
+export function applyBackgroundImage(dataUrl: string): void {
+  const root = document.documentElement
+  if (dataUrl) root.style.setProperty('--vt-bg-image', `url("${dataUrl}")`)
+  else root.style.removeProperty('--vt-bg-image')
 }

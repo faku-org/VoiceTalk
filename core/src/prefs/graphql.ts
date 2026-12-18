@@ -19,7 +19,13 @@ import {
   type DetectRule,
   type Preferences,
 } from './schema.ts'
-import { modelStatuses, type ModelStatus } from './models.ts'
+import {
+  downloadModelById,
+  modelStatuses,
+  startModelDownload,
+  type ModelDownloadState,
+  type ModelStatus,
+} from './models.ts'
 import { PreferencesError, getPrefsStore } from './store.ts'
 import { discordAvailable, loadDiscordConfig } from '../discord/config.ts'
 import {
@@ -90,6 +96,18 @@ export function registerPrefs(builder: AnyBuilder): void {
           resolve: (b: Preferences['brain']) => b.style,
         }),
         systemPrompt: t.exposeString('systemPrompt'),
+      }),
+    })
+  const Decision = builder
+    .objectRef<Preferences['decision']>('DecisionPreference')
+    .implement({
+      fields: (t) => ({
+        provider: t.field({
+          type: BrainProvider,
+          resolve: (d: Preferences['decision']) => d.provider,
+        }),
+        model: t.exposeString('model'),
+        baseUrl: t.exposeString('baseUrl'),
       }),
     })
   const Agent = builder
@@ -189,6 +207,7 @@ export function registerPrefs(builder: AnyBuilder): void {
       fields: (t) => ({
         cartesia: t.exposeString('cartesia'),
         xai: t.exposeString('xai'),
+        caramel: t.exposeString('caramel'),
       }),
     })
   const TtsPref = builder
@@ -226,6 +245,10 @@ export function registerPrefs(builder: AnyBuilder): void {
       brain: t.field({ type: Brain, resolve: (p: Preferences) => p.brain }),
       agent: t.field({ type: Agent, resolve: (p: Preferences) => p.agent }),
       llmUrl: t.exposeString('llmUrl'),
+      decision: t.field({
+        type: Decision,
+        resolve: (p: Preferences) => p.decision,
+      }),
       tts: t.field({ type: TtsPref, resolve: (p: Preferences) => p.tts }),
       stt: t.field({ type: SttModel, resolve: (p: Preferences) => p.stt }),
       vocabulary: t.field({
@@ -265,6 +288,7 @@ export function registerPrefs(builder: AnyBuilder): void {
       anthropic: boolean
       openai: boolean
       xai: boolean
+      opencode: boolean
       custom: boolean
       discord: boolean
     }>('KeyStatus')
@@ -274,6 +298,7 @@ export function registerPrefs(builder: AnyBuilder): void {
         anthropic: t.exposeBoolean('anthropic'),
         openai: t.exposeBoolean('openai'),
         xai: t.exposeBoolean('xai'),
+        opencode: t.exposeBoolean('opencode'),
         // Optional key of the custom endpoint.
         custom: t.exposeBoolean('custom'),
         // Bot token set and VT_DISCORD not off.
@@ -289,8 +314,18 @@ export function registerPrefs(builder: AnyBuilder): void {
       present: t.exposeBoolean('present'),
       install: t.exposeString('install'),
       command: t.exposeString('command', { nullable: true }),
+      downloading: t.exposeBoolean('downloading'),
+      downloadError: t.exposeString('downloadError', { nullable: true }),
     }),
   })
+  const ModelDownload = builder
+    .objectRef<ModelDownloadState>('ModelDownload')
+    .implement({
+      fields: (t) => ({
+        downloading: t.exposeBoolean('downloading'),
+        error: t.exposeString('error', { nullable: true }),
+      }),
+    })
 
   interface TtsProviderRow {
     id: TtsProviderId
@@ -359,6 +394,13 @@ export function registerPrefs(builder: AnyBuilder): void {
       systemPrompt: t.string(),
     }),
   })
+  const DecisionInput = builder.inputType('DecisionPreferenceInput', {
+    fields: (t) => ({
+      provider: t.field({ type: BrainProvider }),
+      model: t.string(),
+      baseUrl: t.string(),
+    }),
+  })
   const AgentInput = builder.inputType('AgentPreferenceInput', {
     fields: (t) => ({
       enabled: t.boolean(),
@@ -405,6 +447,7 @@ export function registerPrefs(builder: AnyBuilder): void {
     fields: (t) => ({
       cartesia: t.string(),
       xai: t.string(),
+      caramel: t.string(),
     }),
   })
   const TtsInput = builder.inputType('TtsPreferenceInput', {
@@ -428,6 +471,7 @@ export function registerPrefs(builder: AnyBuilder): void {
   const PreferencesInput = builder.inputType('PreferencesInput', {
     fields: (t) => ({
       brain: t.field({ type: BrainInput }),
+      decision: t.field({ type: DecisionInput }),
       agent: t.field({ type: AgentInput }),
       llmUrl: t.string(),
       tts: t.field({ type: TtsInput }),
@@ -467,6 +511,7 @@ export function registerPrefs(builder: AnyBuilder): void {
         anthropic: Boolean(process.env[KEY_ENV.anthropic]?.trim()),
         openai: Boolean(process.env[KEY_ENV.openai]?.trim()),
         xai: Boolean(process.env[KEY_ENV.xai]?.trim()),
+        opencode: Boolean(process.env[KEY_ENV.opencode]?.trim()),
         custom: Boolean(process.env[KEY_ENV.custom]?.trim()),
         discord: discordAvailable(loadDiscordConfig()),
       }),
@@ -481,7 +526,8 @@ export function registerPrefs(builder: AnyBuilder): void {
             id,
             name: info.name,
             keyEnv: info.keyEnv,
-            configured: Boolean(keys[id]),
+            // Local providers (no keyEnv) are ready without a key.
+            configured: Boolean(keys[id]) || !info.keyEnv,
             defaultVoice: info.defaultVoice,
             voices: [...info.voices],
           }
@@ -508,6 +554,28 @@ export function registerPrefs(builder: AnyBuilder): void {
           throw err
         }
       },
+    }),
+    downloadModel: t.field({
+      type: ModelDownload,
+      args: { id: t.arg.string({ required: true }) },
+      resolve: (_root: unknown, args: { id: string }) => {
+        const state = downloadModelById(args.id, getPrefsStore().get().stt)
+        if (!state) throw new GraphQLError('Modelo desconocido.')
+        return state
+      },
+    }),
+    downloadHuggingFaceModel: t.field({
+      type: ModelDownload,
+      args: {
+        repo: t.arg.string({ required: true }),
+        file: t.arg.string(),
+      },
+      resolve: (_root: unknown, args: { repo: string; file?: string | null }) =>
+        startModelDownload({
+          id: `hf:${args.repo.trim()}`,
+          repo: args.repo.trim(),
+          file: args.file?.trim() || null,
+        }),
     }),
     // Tries what is on screen (not what is saved): fields left out fall back to the saved brain.
     testBrain: t.field({

@@ -55,5 +55,6 @@ describe('accent', () => {
     expect(css).toContain('html:root{--accent:#1b7f4a')
     expect(css).toContain('html:root.dark')
     expect(css).toContain('--accent:#5fd394')
+    expect(css).toContain('--bg:color-mix')
   })
 })

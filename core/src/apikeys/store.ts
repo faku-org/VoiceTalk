@@ -19,6 +19,7 @@ export const KEY_CATALOG = [
   { id: 'anthropic', env: 'ANTHROPIC_API_KEY', restart: false },
   { id: 'openai', env: 'OPENAI_API_KEY', restart: false },
   { id: 'xai', env: 'XAI_API_KEY', restart: false },
+  { id: 'opencode', env: 'OPENCODE_API_KEY', restart: false },
   { id: 'custom', env: 'VT_CUSTOM_LLM_KEY', restart: false },
   { id: 'cartesia', env: 'CARTESIA_API_KEY', restart: false },
   // The Hermes gateway inherits its env when it starts.

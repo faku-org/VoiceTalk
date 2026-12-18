@@ -1,10 +1,24 @@
 import { useEffect } from 'react'
-import { accentStore, applyAccent } from '@/lib/accent'
+import {
+  accentStore,
+  applyAccent,
+  applyBackgroundImage,
+  bgImageStore,
+} from '@/lib/accent'
 
-/** Paints the saved accent color and follows changes from Preferencias. */
+/** Paints the saved accent color and background image and follows changes from Preferencias. */
 export function useAccent(): void {
   useEffect(() => {
-    applyAccent(accentStore.get())
-    return accentStore.subscribe(() => applyAccent(accentStore.get()))
+    const paint = () => {
+      applyAccent(accentStore.get())
+      applyBackgroundImage(bgImageStore.get())
+    }
+    paint()
+    const offAccent = accentStore.subscribe(paint)
+    const offImage = bgImageStore.subscribe(paint)
+    return () => {
+      offAccent()
+      offImage()
+    }
   }, [])
 }

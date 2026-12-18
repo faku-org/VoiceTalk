@@ -4,6 +4,10 @@ export type BrainProvider =
   | 'claude'
   | 'openai'
   | 'xai'
+  | 'opencode'
+  | 'llamacpp'
+  | 'vllm'
+  | 'lmstudio'
   | 'custom'
 export type BrainEffort = 'off' | 'low' | 'medium' | 'high'
 export type BrainStyle = 'tranquilo' | 'conciso' | 'detallado'
@@ -17,8 +21,16 @@ export interface Brain {
   style: BrainStyle
   systemPrompt: string
 }
+/** Model that turns transcript windows into notes/recall; separate from the voice brain. */
+export interface DecisionModel {
+  provider: BrainProvider
+  /** Empty = the preset's default model. */
+  model: string
+  /** Empty = the preset's default endpoint. */
+  baseUrl: string
+}
 export type SttModel = 'phonon' | 'canary' | 'fluid'
-export type TtsProvider = 'cartesia' | 'xai'
+export type TtsProvider = 'cartesia' | 'xai' | 'caramel'
 export type TtsVoices = Record<TtsProvider, string>
 export type { ThemePreference } from '@/lib/theme'
 import type { ThemePreference } from '@/lib/theme'
@@ -74,6 +86,7 @@ export interface VocabularyTerm {
 
 export interface Preferences {
   brain: Brain
+  decision: DecisionModel
   agent: AgentPreference
   /** Speech recognition model; the voice service swaps it in the background. */
   stt: SttModel
@@ -102,6 +115,7 @@ export interface Preferences {
 /** Same shape, every field optional (nested objects too). */
 export interface PreferencesPatch {
   brain?: Partial<Brain>
+  decision?: Partial<DecisionModel>
   agent?: Partial<AgentPreference>
   stt?: SttModel
   vocabulary?: VocabularyTerm[]
@@ -127,6 +141,7 @@ export interface KeyStatus {
   anthropic: boolean
   openai: boolean
   xai: boolean
+  opencode: boolean
   /** Optional key of the custom endpoint. */
   custom: boolean
   discord: boolean
@@ -136,6 +151,7 @@ export type ApiKeyId =
   | 'anthropic'
   | 'openai'
   | 'xai'
+  | 'opencode'
   | 'custom'
   | 'cartesia'
   | 'openrouter'
@@ -171,13 +187,16 @@ export interface ModelStatus {
   present: boolean
   install: 'automatic' | 'manual'
   command: string | null
+  downloading: boolean
+  downloadError: string | null
 }
 
 export const PREFS_FIELDS = `
   brain { provider model baseUrl effort style systemPrompt }
+  decision { provider model baseUrl }
   agent { enabled provider url profile model }
   stt vocabulary { term misheard } llmUrl folders theme callMode
-  tts { provider voices { cartesia xai } }
+  tts { provider voices { cartesia xai caramel } }
   thresholds { respondConfidence vadSensitivity endOfTurnMs }
   location { manual ipGeolocation }
   capture { enabled consentAck detect { enabled rules { platform rule } } nativeMic }

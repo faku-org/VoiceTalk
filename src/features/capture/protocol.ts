@@ -53,6 +53,13 @@ export const PLATFORMS: ReadonlyArray<{ key: string; label: string }> = [
 export const platformLabel = (key: string): string =>
   PLATFORMS.find((p) => p.key === key)?.label ?? key
 
+/** Process name shown in lists: no `.exe` suffix, first letter capitalised ("zapfast.exe" → "Zapfast"). */
+export function processDisplayName(name: string): string {
+  const base = name.trim().replace(/\.exe$/i, '')
+  if (!base) return name
+  return base.charAt(0).toUpperCase() + base.slice(1)
+}
+
 /** A call another app has just started, from `capture://detected` (ADR 0016). */
 export interface DetectedCall {
   platform: string

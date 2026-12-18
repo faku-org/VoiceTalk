@@ -47,8 +47,11 @@ Setup, environment variables, icons, signing key, GitHub secrets and releases: [
 - [0021: Live journal text, summary visuals, session composer and settings tools](adr/0021-journal-live-text-visuals-and-tools.md): interim text (`?partials=1`), highlights over a selection (migration 0006), closed catalog of summary visuals (migration 0007), fixed composer with `@` and attachments, brain probe, service restart, Windows app icons.
 
 - [0022: Sidecar lifetime](adr/0022-sidecar-lifetime.md): Job Object per run with kill-on-close and a pid registry reaped at startup, so no orphan locks the venv launcher (voice exit code 2).
+- [0024: Local Caramel-2 TTS](adr/0024-caramel-local-tts.md): PyTorch CUDA port in the voice sidecar (`POST /tts`, `VT_CARAMEL_DIR`), keyless `caramel` provider in core and the voice picker; English-only preview and streaming resampling.
 
 ## Fixes batches
+
+- [2026-12-16 (v0.26.0)](fixes-2026-12-16-v0.26.0/README.md): TTS prosody, OpenCode/llama.cpp/vLLM/LM Studio providers, custom API key, decision model selector, HF model downloads, sidebar/accent/background image, process names, Ether orb WebGPU fix.
 
 - [2026-11-28 (v0.24.1)](fixes-2026-11-28-v0.24.1/README.md): open-issue triage (evidence for the v0.23.0 batch), react-doctor debt (prefs retry, fetch status, `usePoll`, parallel core loops).
 - [2026-11-28 (v0.24.2)](fixes-2026-11-28-v0.24.2/README.md): voice service exit code 2 (orphan locks the venv launcher), sidecar Job Object and pid registry.

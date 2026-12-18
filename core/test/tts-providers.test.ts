@@ -26,6 +26,7 @@ import {
   PreferencesError,
 } from '../src/prefs/store.ts'
 import {
+  CaramelLocalTts,
   PREVIEW_MAX_BYTES,
   PREVIEW_TEXT,
   PersistentCartesiaTts,
@@ -219,10 +220,35 @@ describe('registry', () => {
   test('builds the adapter of each provider, with its default voice', () => {
     const c = createTtsProvider('cartesia', { apiKey: 'k', voiceId: '' })
     const x = createTtsProvider('xai', { apiKey: 'k', voiceId: '' })
+    const l = createTtsProvider('caramel', { apiKey: '', voiceId: '' })
     expect(c).toBeInstanceOf(PersistentCartesiaTts)
     expect(x).toBeInstanceOf(XaiTts)
+    expect(l).toBeInstanceOf(CaramelLocalTts)
     c.close?.()
     x.close?.()
+    l.close?.()
+  })
+
+  test('caramel talks to the voice sidecar on VT_VOICE_PORT, default 8765, and sends text and voice', async () => {
+    const h = streamingFetch()
+    const tts = new CaramelLocalTts({
+      fetchFn: h.fetchFn,
+      voiceId: 'caramel-2-male',
+    })
+    const run = drain(tts.stream('hello'))
+    await tick()
+    h.push(bytes(1, 2))
+    h.end()
+    expect(await run).toEqual([1, 2])
+    const { url, init } = h.calls[0]!
+    expect(url).toBe('http://127.0.0.1:8765/tts')
+    expect(
+      (init.headers as Record<string, string>).authorization,
+    ).toBeUndefined()
+    expect(JSON.parse(String(init.body))).toEqual({
+      text: 'hello',
+      voice: 'caramel-2-male',
+    })
   })
 
   test('keys come from each provider variable, trimmed, empty means absent', () => {
@@ -293,6 +319,14 @@ const RIGS: Record<TtsProviderId, () => Rig> = {
     const h = streamingFetch()
     return {
       tts: new XaiTts({ apiKey: KEY, fetchFn: h.fetchFn }),
+      audio: (b) => h.push(b),
+      cancelled: () => h.cancelled,
+    }
+  },
+  caramel() {
+    const h = streamingFetch()
+    return {
+      tts: new CaramelLocalTts({ fetchFn: h.fetchFn }),
       audio: (b) => h.push(b),
       cancelled: () => h.cancelled,
     }
@@ -468,6 +502,25 @@ describe('preview', () => {
     expect(closed).toBe(true)
   })
 
+  test('a local provider needs no key and previews with its own sample text', async () => {
+    let said = ''
+    const r = await synthesizePreview({
+      keys: {},
+      provider: 'caramel',
+      make: (_provider, args) => ({
+        name: 'caramel',
+        async *stream(text: string) {
+          said = `${text}|${args.voiceId}`
+          yield bytes(1, 2)
+        },
+      }),
+    })
+    expect(r.ok).toBe(true)
+    expect(said).toBe(
+      `${TTS_CATALOG.caramel.previewText}|${TTS_CATALOG.caramel.defaultVoice}`,
+    )
+  })
+
   test('reports a missing key by variable name, without calling the provider', async () => {
     let built = false
     const r = await synthesizePreview({
@@ -629,6 +682,23 @@ describe('live providers follow the selected provider', () => {
     expect(live.ttsKeyEnv).toBe('XAI_API_KEY')
   })
 
+  test('a local provider needs no key to be built', () => {
+    const made: string[] = []
+    const live = createLiveProviders({
+      env: {},
+      cartesiaApiKey: undefined,
+      prefs: () => withTts('caramel'),
+      makeTts: (p, _key, voice) => {
+        made.push(`${p}|${voice}`)
+        return { name: p, async *stream() {} }
+      },
+    })
+    expect(live.tts?.name).toBe('caramel')
+    expect(live.ttsKeyEnv).toBe('')
+    expect(made).toEqual([`caramel|${TTS_CATALOG.caramel.defaultVoice}`])
+    live.close()
+  })
+
   test('without prefs it defaults to cartesia', () => {
     const live = createLiveProviders({
       env: {},
@@ -658,6 +728,7 @@ describe('tts preferences', () => {
       voices: {
         cartesia: TTS_CATALOG.cartesia.defaultVoice,
         xai: TTS_CATALOG.xai.defaultVoice,
+        caramel: TTS_CATALOG.caramel.defaultVoice,
       },
     })
   })
@@ -703,7 +774,11 @@ describe('tts preferences', () => {
     const next = store.update({ tts: { voices: { cartesia: 'c2' } } })
     expect(next.tts).toEqual({
       provider: 'xai',
-      voices: { cartesia: 'c2', xai: 'leo' },
+      voices: {
+        cartesia: 'c2',
+        xai: 'leo',
+        caramel: TTS_CATALOG.caramel.defaultVoice,
+      },
     })
   })
 
@@ -758,12 +833,17 @@ describe('GraphQL voice', () => {
       configured: boolean
       keyEnv: string
     }>
-    expect(rows.map((r) => r.id)).toEqual(['cartesia', 'xai'])
+    expect(rows.map((r) => r.id)).toEqual(['cartesia', 'xai', 'caramel'])
     expect(rows.find((r) => r.id === 'xai')).toMatchObject({
       configured: true,
       keyEnv: 'XAI_API_KEY',
     })
     expect(rows.find((r) => r.id === 'cartesia')?.configured).toBe(false)
+    // Local provider: configured without any key variable.
+    expect(rows.find((r) => r.id === 'caramel')).toMatchObject({
+      configured: true,
+      keyEnv: '',
+    })
     expect(JSON.stringify(res)).not.toContain(KEY)
   })
 

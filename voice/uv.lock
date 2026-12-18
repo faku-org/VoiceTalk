@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 resolution-markers = [
     "platform_machine == 'x86_64' and sys_platform == 'darwin'",
@@ -1087,8 +1087,10 @@ dependencies = [
     { name = "httpx" },
     { name = "huggingface-hub" },
     { name = "numpy" },
+    { name = "safetensors" },
     { name = "sherpa-onnx" },
     { name = "silero-vad" },
+    { name = "tokenizers" },
     { name = "torch" },
     { name = "transformers" },
     { name = "uvicorn" },
@@ -1107,8 +1109,10 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "huggingface-hub" },
     { name = "numpy", specifier = ">=1.26" },
+    { name = "safetensors", specifier = ">=0.5" },
     { name = "sherpa-onnx" },
     { name = "silero-vad", specifier = ">=5.1" },
+    { name = "tokenizers", specifier = ">=0.22" },
     { name = "torch", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu128" },
     { name = "transformers", specifier = ">=5.22" },
     { name = "uvicorn", specifier = ">=0.54" },

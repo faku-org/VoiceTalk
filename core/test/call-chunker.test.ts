@@ -17,20 +17,20 @@ describe('SentenceChunker', () => {
     const bychar = run(text.split(''))
     expect(whole).toEqual([
       'Hola, ¿cómo estás?',
-      'Estoy bien.',
-      'Gracias por preguntar.',
+      'Estoy bien. Gracias por preguntar.',
     ])
     expect(bytoken).toEqual(whole)
     expect(bychar).toEqual(whole)
   })
 
-  test('first chunk may end at a clause to cut latency; later ones wait for sentences', () => {
+  test('short replies are never cut at a comma', () => {
     const text =
       'Claro que sí, puedo ayudarte con eso ahora mismo, sin problema. Otra cosa, algo corto.'
     const out = run(text.split(/(?<= )/))
-    expect(out[0]).toBe('Claro que sí, puedo ayudarte con eso ahora mismo,')
-    expect(out[1]).toBe('sin problema.')
-    expect(out[2]).toBe('Otra cosa, algo corto.')
+    expect(out).toEqual([
+      'Claro que sí, puedo ayudarte con eso ahora mismo, sin problema.',
+      'Otra cosa, algo corto.',
+    ])
   })
 
   test('does not cut on decimals or abbreviations', () => {

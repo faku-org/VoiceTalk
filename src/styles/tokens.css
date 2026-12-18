@@ -45,7 +45,7 @@
   --titlebar: 40px; /* in-app title bar (frameless window) */
   --r-full: 9999px;
   /* A label above a rounded card starts where the card's corner curve ends (radius + 4 px = 20 px). */
-  --label-inset: calc(var(--r-card) + 4px);
+  --label-inset: calc(var(--r-card));
   --dur-view: 200ms; /* view fade: stays on under reduced motion (opacity only); the kit zeroes the other durations */
 
   /* Display = view titles and headers. Chat = what was said. UI = everything else (kit --font-ui). */
@@ -176,4 +176,18 @@
 @utility surface-recording {
   border: 1px solid var(--recording);
   background-color: color-mix(in srgb, var(--recording) 8%, var(--surface));
+}
+
+/* Accent tinted background + optional custom background image (Preferencias > Apariencia). */
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 80%, transparent),
+      color-mix(in srgb, var(--bg) 80%, transparent)
+    ),
+    var(--vt-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
 }

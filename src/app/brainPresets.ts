@@ -13,7 +13,7 @@ export interface ProviderInfo {
   defaultEndpoint: string | null
   /** Env var that holds the key, and which `KeyStatus` field reports it. */
   keyEnv: string | null
-  keyField: 'anthropic' | 'openai' | 'xai' | 'custom' | null
+  keyField: 'anthropic' | 'openai' | 'xai' | 'opencode' | 'custom' | null
   keyRequired: boolean
 }
 
@@ -25,6 +25,39 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     defaultModel: null,
     endpoint: 'none',
     defaultEndpoint: null,
+    keyEnv: null,
+    keyField: null,
+    keyRequired: false,
+  },
+  {
+    id: 'llamacpp',
+    label: 'llama.cpp',
+    hint: 'Servidor llama-server en este equipo o en la red local.',
+    defaultModel: null,
+    endpoint: 'optional',
+    defaultEndpoint: 'http://127.0.0.1:8080',
+    keyEnv: null,
+    keyField: null,
+    keyRequired: false,
+  },
+  {
+    id: 'vllm',
+    label: 'vLLM',
+    hint: 'Servidor vLLM compatible con OpenAI, local o en la red.',
+    defaultModel: null,
+    endpoint: 'optional',
+    defaultEndpoint: 'http://127.0.0.1:8000',
+    keyEnv: null,
+    keyField: null,
+    keyRequired: false,
+  },
+  {
+    id: 'lmstudio',
+    label: 'LM Studio',
+    hint: 'Servidor local de LM Studio.',
+    defaultModel: null,
+    endpoint: 'optional',
+    defaultEndpoint: 'http://127.0.0.1:1234',
     keyEnv: null,
     keyField: null,
     keyRequired: false,
@@ -74,9 +107,20 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     keyRequired: true,
   },
   {
+    id: 'opencode',
+    label: 'OpenCode Zen',
+    hint: 'Modelos de OpenCode Zen, en la nube.',
+    defaultModel: null,
+    endpoint: 'optional',
+    defaultEndpoint: 'https://opencode.ai/zen',
+    keyEnv: 'OPENCODE_API_KEY',
+    keyField: 'opencode',
+    keyRequired: true,
+  },
+  {
     id: 'custom',
     label: 'Personalizado',
-    hint: 'Cualquier servidor compatible con la API de OpenAI.',
+    hint: 'Cualquier servidor compatible con la API de OpenAI, con clave opcional.',
     defaultModel: null,
     endpoint: 'required',
     defaultEndpoint: null,

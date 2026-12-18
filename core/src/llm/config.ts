@@ -222,26 +222,29 @@ export function withBrainPrompt(
   }
 }
 
+/** The provider without the brain style/system prompt wrapper (decisions, summaries). */
+export function createChatProviderRaw(cfg: LlmConfig): ChatProvider {
+  return PRESETS[cfg.provider].kind === 'anthropic' && cfg.apiKey
+    ? new AnthropicChat({
+        apiKey: cfg.apiKey,
+        model: cfg.model,
+        effort: cfg.effort,
+      })
+    : new OpenAiCompatChat({
+        name: cfg.provider,
+        baseUrl: cfg.baseUrl || cfg.llmUrl,
+        model: cfg.model,
+        apiKey: cfg.apiKey,
+        temperature: omitsTemperature(cfg.provider) ? null : undefined,
+        maxTokensParam:
+          cfg.provider === 'openai' || cfg.provider === 'xai'
+            ? 'max_completion_tokens'
+            : 'max_tokens',
+        maxTokensHeadroom: THINKING_HEADROOM[cfg.effort],
+        body: openAiCompatBody(cfg.provider, cfg.model, cfg.effort),
+      })
+}
+
 export function createChatProvider(cfg: LlmConfig): ChatProvider {
-  const inner =
-    PRESETS[cfg.provider].kind === 'anthropic' && cfg.apiKey
-      ? new AnthropicChat({
-          apiKey: cfg.apiKey,
-          model: cfg.model,
-          effort: cfg.effort,
-        })
-      : new OpenAiCompatChat({
-          name: cfg.provider,
-          baseUrl: cfg.baseUrl || cfg.llmUrl,
-          model: cfg.model,
-          apiKey: cfg.apiKey,
-          temperature: omitsTemperature(cfg.provider) ? null : undefined,
-          maxTokensParam:
-            cfg.provider === 'openai' || cfg.provider === 'xai'
-              ? 'max_completion_tokens'
-              : 'max_tokens',
-          maxTokensHeadroom: THINKING_HEADROOM[cfg.effort],
-          body: openAiCompatBody(cfg.provider, cfg.model, cfg.effort),
-        })
-  return withBrainPrompt(inner, cfg)
+  return withBrainPrompt(createChatProviderRaw(cfg), cfg)
 }
