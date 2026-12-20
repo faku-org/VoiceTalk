@@ -11,7 +11,7 @@
         "@tauri-apps/plugin-dialog": "^2.8.4",
         "@tauri-apps/plugin-process": "^2.4.0",
         "@tauri-apps/plugin-updater": "^2.14.1",
-        "@wefaber/orb": "^0.9.0",
+        "@wefaber/orb": "^0.9.2",
         "@wefaber/tokens": "^0.2.1",
         "animejs": "^4.5.0",
         "lucide-react": "^1.72.0",
@@ -476,7 +476,7 @@
 
     "@wefaber/embed": ["@wefaber/embed@0.1.1", "", {}, "sha512-1n/KzxRHSq23shdXk327tpwZpiJ+lIClKQWKImlVSPl0rhp9JTsCbMDMEXhj5RV4l2PdLxvCP8ChE03s9YmVEQ=="],
 
-    "@wefaber/orb": ["@wefaber/orb@0.9.0", "", { "peerDependencies": { "animejs": "^4.5.0", "react": "^19.0.0" } }, "sha512-vuP5kBQZw/6ppDnPzy0C6FmA8CJ3+rnLqv+3Q+SvFIcL5AdQHjhrRRX7mj2z3XYnmNdxhZQcqWb0MjHPDlVzZQ=="],
+    "@wefaber/orb": ["@wefaber/orb@0.9.2", "", { "peerDependencies": { "animejs": "^4.5.0", "react": "^19.0.0" } }, "sha512-1tyYNWHldAJvJwC3fX0axFXVslxlkXIHnQvDMUunir6qLlA/L3vGgb4mC2qDsc9h/MN2fPX0AGsG8GhAr/0kaQ=="],
 
     "@wefaber/tokens": ["@wefaber/tokens@0.2.1", "", { "peerDependencies": { "tailwindcss": "^4.1.0" } }, "sha512-M8bRoK333prSxKbaVp8U/VVjFSPOunMISEzg/tOZar9/lxgfWnmQgguPnBULSo7Qo07rYRfkNyWG5aE2bFNLWA=="],
 
