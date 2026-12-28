@@ -141,3 +141,9 @@ Results and model choices: [ADR 0003](docs/adr/0003-voice-stack.md). Those numbe
 ## Versioning
 
 The application uses semver in `package.json` (`0.x.y` before v1). Commit subjects follow `<type>(<scope>): <msg> [v<version>]`. Release steps for the signed Windows installer are documented in the [dev README](https://github.com/faku-org/VoiceTalk/blob/dev/README.md).
+
+## License
+
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+The license covers the code in this repository only. Third-party models, weights and dependencies keep their own licenses.
