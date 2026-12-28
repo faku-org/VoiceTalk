@@ -1,6 +1,7 @@
 {
   "name": "@voicetalk/core",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "start": "bun src/index.ts",

@@ -185,3 +185,11 @@ To build locally (signed), set `TAURI_SIGNING_PRIVATE_KEY` (the file content) an
 
 - Semver in `package.json` (`0.x.y` before v1). Commits: `<type>(<scope>): <msg> [v<version>]`.
 - Docs, ADRs and spikes: [docs/README.md](docs/README.md). Voice sidecar protocol: [voice/README.md](voice/README.md).
+
+## License
+
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+The license covers the code in this repository only. Third-party models, weights and dependencies keep their own licenses.
+
+`voice/src/voicetalk_voice/caramel_engine.py` is a PyTorch port of the inference code of [Caramel-2](https://huggingface.co/naklecha/caramel-2) by naklecha, also under Apache-2.0.
